@@ -16,7 +16,7 @@ from collections import deque
 from typing import NamedTuple
 
 VERSION = 1
-PORT = 5810  # 5800-5899 is "development and debugging" in heart's port map
+PORT = 42810  # allocated in heart/docs/homenet/network.md -- that file decides it
 # Tried in order; a node falls through to the next when a send fails. Note that
 # mr-ray resolves through Tailscale MagicDNS to 100.115.33.104, so the first and
 # last entries are the same path by different names; the middle one is the
