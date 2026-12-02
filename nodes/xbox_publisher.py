@@ -18,6 +18,33 @@ from bus import DESTS, PORT, TARGETS, Publisher
 RATE = 60.0
 DEADZONE = 0.08
 TRIGGERS = (4, 5)
+WARMUP_S = 1.0  # how long to wait for SDL's first real axis report before reading the rest
+
+
+def scale_trigger(value: float, rest: float) -> float:
+    """Map a trigger's raw reading to the 0..1 this bus promises, given where it rests."""
+    if rest >= 1.0:
+        return 0.0  # a trigger held flat out at startup; nothing sane to scale against
+    return min(1.0, max(0.0, (value - rest) / (1 - rest)))
+
+
+def trigger_rest(pad: pygame.joystick.Joystick) -> dict[int, float]:
+    """What the triggers read with nothing pressed.
+
+    SDL rests Xbox triggers at -1 on some backends and 0 on others, and it reports 0 for every
+    axis until the first real report arrives. Reading them the instant the pad opens therefore
+    races that first report: lose, and a pad that rests at -1 is recorded as resting at 0, the
+    scaling below turns into a no-op, and raw -1..1 goes onto a wire documented as 0..1. So wait
+    for SDL to say something first. A pad that really is all-zeros at rest never breaks the loop
+    and costs the full WARMUP_S -- but for that pad 0 was the right answer anyway.
+    """
+    deadline = time.time() + WARMUP_S
+    while time.time() < deadline:
+        pygame.event.pump()
+        if any(pad.get_axis(i) for i in range(pad.get_numaxes())):
+            break
+        time.sleep(0.02)
+    return {i: pad.get_axis(i) for i in TRIGGERS}
 
 
 def target(text: str) -> tuple[str, int]:
@@ -44,10 +71,7 @@ def main() -> int:
     # The actual controller
     pad = pygame.joystick.Joystick(0)
     pad.init()
-    pygame.event.pump()
-    # SDL rests Xbox triggers at -1 on some backends and 0 on others, so take
-    # whatever they read at startup as zero. Leave the triggers alone on launch.
-    rest = {i: pad.get_axis(i) for i in TRIGGERS}
+    rest = trigger_rest(pad)
 
     pub = Publisher(args.node, tuple(args.to) or DESTS)
     print(f"{pad.get_name()} -> {' then '.join(f'{h}:{p}' for h, p in pub.dests)} as {args.node}")
@@ -58,7 +82,11 @@ def main() -> int:
         for i in range(6):
             value = pad.get_axis(i)
             if i in TRIGGERS:
-                value = (value - rest[i]) / (1 - rest[i])
+                # Keep the lowest reading ever seen as the resting point, so a trigger that was
+                # held down during warm-up corrects itself the first time it is released
+                # instead of being wrong until the node restarts.
+                rest[i] = min(rest[i], value)
+                value = scale_trigger(value, rest[i])
             elif abs(value) < DEADZONE:
                 value = 0.0
             axes.append(value)

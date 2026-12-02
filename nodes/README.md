@@ -9,7 +9,7 @@ server (`heart` on `mr-ray`) to consume.
 
 ```sh
 .venv/bin/python nodes/xbox_publisher.py
-.venv/bin/python nodes/xbox_publisher.py --to 127.0.0.1:5810 --format json
+.venv/bin/python nodes/xbox_publisher.py --to 127.0.0.1:42810
 ```
 
 ## Targets
@@ -34,7 +34,8 @@ entirely.
 
 ## Wire format
 
-Port `5810` — the 5800–5899 development band in `heart/docs/homenet/network.md`.
+Port `42810`, allocated in `heart/docs/homenet/network.md`. That file is the source of
+truth for the port; this one is the source of truth for the frame.
 One JSON object per datagram, newline terminated, ~96 bytes:
 
 ```json
@@ -56,7 +57,7 @@ Buttons: 0 A, 1 B, 2 X, 3 Y, 4 View, 5 Xbox, 6 Menu, 7 LS, 8 RS, 9 LB, 10 RB,
 Every frame is a complete state snapshot, so a dropped datagram is corrected
 16 ms later. Buttons are levels, not edges: derive presses by comparing
 consecutive frames, and watch `seq` for gaps. Read the stream raw with
-`nc -ul 5810`.
+`nc -ul 42810`.
 
 JSON over a binary layout costs ~5 KB/s at 60 Hz and buys a packet that
 explains itself on the wire. If a battery-powered node ever makes that trade
