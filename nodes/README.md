@@ -121,9 +121,7 @@ with it without being told:
 
 A button has no pressure to report, so each one carries its own velocity in the
 map rather than a single number for the whole kit. That is what keeps the hats
-behind the kick instead of every drum landing at the same weight. Two buttons
-may share a note — kick and snare do — and the harder of the two wins while both
-are held.
+behind the kick instead of every drum landing at the same weight.
 
 The sticks stay continuous, and rest at a centre:
 
@@ -137,10 +135,21 @@ counts as down, and it has to come back under 0.35 before it can strike again.
 One threshold would let a trigger resting on the line strike and release on
 alternate frames, which at 250 Hz is a machine gun rather than a crash.
 
-Two buttons may name the same note — kick and snare do — so the node works out
-which notes *should* be sounding before it sends anything. A loop that decided
-per button would have each one overruling the last, and the other button's
-note-off would chase every note-on at the frame rate.
+Two buttons may name the same note — kick and snare do — and they stay
+independent. What the node tracks is which *control* is holding which note, not
+which notes are sounding, so either button can strike the drum while the other
+is still down, each at its own velocity. That is what makes an alternating roll
+possible: a note-keyed model would see the drum as already sounding and skip the
+second hit. Releasing one of them sends nothing while the other still holds the
+note, so letting go never cuts the other's hit short.
+
+Striking a drum that is already ringing sends a note-off immediately before the
+new note-on. A second note-on for a sounding pitch is ambiguous in MIDI and many
+instruments gate it — one voice per pitch, the new hit dropped until an off
+arrives — which silently swallows every second hit of a roll. The off costs
+nothing on a one-shot drum sample. Point this at a sustaining patch instead and
+it is audible, so that is the thing to change first if these notes ever drive
+something other than a kit.
 
 Sticks are centred at 64 (8192 for bend) and the publisher's deadzone makes rest
 land exactly there. Y axes are flipped on the way out, so pushing a stick away

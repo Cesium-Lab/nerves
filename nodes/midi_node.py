@@ -108,7 +108,7 @@ class Mapper:
         self.status_off = 0x80 | channel
         self.cc: dict[int, int] = {}
         self.bend: int | None = None
-        self.held: set[int] = set()
+        self.held: dict[tuple[str, int], tuple[int, int]] = {}
         self.pressed: set[int] = set()
         self.last_seq: int | None = None
 
@@ -150,28 +150,40 @@ class Mapper:
                     self.cc[control] = level
                     self.send([self.status_cc, control, level])
 
-        # Work out which notes should be sounding before touching any of them. Several buttons
-        # may name the same note, and a per-button loop would have each one overruling the last
-        # -- press one and the other's note-off chases every note-on, at the frame rate.
+        # What is holding what, keyed by the control rather than by the note, so that two
+        # buttons naming one drum stay independent: either can strike it while the other is
+        # still down, which is the whole point of having the kick under two thumbs. A note-off
+        # waits until nothing is holding that note any more, so a roll never cuts itself off.
         self.update_triggers(frame.axes)
         hat = HAT_CLOSED if HAT_PEDAL in self.pressed else HAT_OPEN
-        down: dict[int, int] = {}
-        for note, velocity in [TRIGGER_NOTE[axis] for axis in self.pressed]:
-            down[note] = max(velocity, down.get(note, 0))
+        down: dict[tuple[str, int], tuple[int, int]] = {}
+        for axis in self.pressed:
+            down[("trigger", axis)] = TRIGGER_NOTE[axis]
         for bit, (note, velocity) in BUTTON_NOTE.items():
             if frame.buttons >> bit & 1:
-                note = hat if note == HAT else note
-                down[note] = max(velocity, down.get(note, 0))
+                down[("button", bit)] = (hat if note == HAT else note, velocity)
 
-        for note in sorted(down.keys() - self.held):
-            self.send([self.status_on, note, down[note]])
-        for note in sorted(self.held - down.keys()):
-            self.send([self.status_off, note, 0])
-        self.held = set(down)
+        sounding = {note for note, _ in down.values()}
+        ringing = {note for note, _ in self.held.values()}
+        for key, (note, _) in sorted(self.held.items()):
+            if note != down.get(key, (None,))[0] and note not in sounding and note in ringing:
+                self.send([self.status_off, note, 0])
+                ringing.discard(note)
+        for key, (note, velocity) in sorted(down.items()):
+            if note != self.held.get(key, (None,))[0]:
+                # Re-strike. A second note-on for a pitch already sounding is ambiguous, and
+                # plenty of instruments gate it -- one voice per pitch, the new hit dropped
+                # until an off arrives. Hardware pads send the off themselves, which costs
+                # nothing on a one-shot drum sample and is the only way the roll is heard.
+                if note in ringing:
+                    self.send([self.status_off, note, 0])
+                self.send([self.status_on, note, velocity])
+                ringing.add(note)
+        self.held = down
 
     def release(self) -> None:
         """Let go of everything held. Losing the stream must not leave a note sounding."""
-        for note in sorted(self.held):
+        for note in sorted({note for note, _ in self.held.values()}):
             self.send([self.status_off, note, 0])
         self.held.clear()
 
