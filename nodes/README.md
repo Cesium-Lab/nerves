@@ -6,6 +6,9 @@ server (`heart` on `mr-ray`) to consume.
 - `bus.py` — wire format and UDP transport. No hardware dependencies, so a
   headless subscriber can import it.
 - `xbox_publisher.py` — Bluetooth Xbox controller → bus at 60 Hz.
+- `midi_node.py` — bus → a virtual MIDI port, for Logic and anything else
+  listening to CoreMIDI. Subscribes like any other consumer; no hardware
+  dependency, no pygame.
 
 ```sh
 .venv/bin/python nodes/xbox_publisher.py
@@ -62,3 +65,150 @@ consecutive frames, and watch `seq` for gaps. Read the stream raw with
 JSON over a binary layout costs ~5 KB/s at 60 Hz and buys a packet that
 explains itself on the wire. If a battery-powered node ever makes that trade
 wrong, a compact encoding can come back as a second schema version.
+## MIDI
+
+`midi_node.py` turns frames into MIDI on a virtual CoreMIDI source. Logic sees it
+as an ordinary input — no driver, no config file — and Controller Assignments in
+Learn mode does the rest: wiggle a stick, click the parameter.
+
+Needs `python-rtmidi`:
+
+```sh
+.venv/bin/pip install -r nodes/requirements.txt
+```
+
+Watch the name. The unrelated `rtmidi` package on PyPI installs into the same
+`rtmidi/` directory and exposes an `RtMidiOut` instead of a `MidiOut`, so with
+both installed whichever landed last wins and uninstalling either takes the
+other's files with it. If the import looks wrong, uninstall both and reinstall
+only `python-rtmidi`.
+
+Keep it local. Nothing musical should cross the network, so point the publisher
+at loopback and run both on this machine:
+
+```sh
+.venv/bin/python nodes/xbox_publisher.py --to 127.0.0.1:42810 --rate 250
+.venv/bin/python nodes/midi_node.py
+```
+
+Note that `--to` *replaces* the target list rather than adding to it, and
+`Publisher.send` stops at the first target that accepts — so while the publisher
+is pointed at loopback, `mr-ray` gets nothing. Feeding both at once would need
+fanout in `bus.py`.
+
+`--rate` is here because latency is the whole game: at the default 60 Hz a press
+waits up to 16 ms for the next poll, on top of the 10–25 ms Bluetooth costs on
+its own. Polling is cheap, so 250 Hz costs little and cuts the first term to
+4 ms. USB removes most of the rest. Even then this is a controller for shaping
+sound rather than playing it — the triggers and sticks are the real win, not the
+buttons as drum pads.
+
+A kit, laid out on the GM drum map so Drum Kit Designer and most samplers agree
+with it without being told:
+
+| Control | Plays | Velocity |
+| --- | --- | ---: |
+| A | kick 36 | 110 |
+| X | snare 38 | 105 |
+| B | floor tom 43 | 100 |
+| Y | ride 51 | 85 |
+| D-pad down / left | kick / snare again, under the other thumb, so a roll can alternate | 110 / 105 |
+| D-pad up | high tom 50 | 100 |
+| D-pad right | side stick 37 | 70 |
+| LB and RB | hi-hat: open 46, or closed 42 while the pedal is down | 80 |
+| LT | the hi-hat pedal — chicks (44) when stomped, shuts both bumpers' hats | 70 |
+| RT | crash 49 | 120 |
+
+A button has no pressure to report, so each one carries its own velocity in the
+map rather than a single number for the whole kit. That is what keeps the hats
+behind the kick instead of every drum landing at the same weight. Two buttons
+may share a note — kick and snare do — and the harder of the two wins while both
+are held.
+
+The sticks stay continuous, and rest at a centre:
+
+| Control | Sends |
+| --- | --- |
+| Left stick X / Y | CC 10 pan / CC 74 cutoff |
+| Right stick X / Y | pitch bend, 14-bit and smoother than a CC / CC 71 resonance |
+
+The triggers strike rather than sweep, so they need a notion of struck: past 0.5
+counts as down, and it has to come back under 0.35 before it can strike again.
+One threshold would let a trigger resting on the line strike and release on
+alternate frames, which at 250 Hz is a machine gun rather than a crash.
+
+Two buttons may name the same note — kick and snare do — so the node works out
+which notes *should* be sounding before it sends anything. A loop that decided
+per button would have each one overruling the last, and the other button's
+note-off would chase every note-on at the frame rate.
+
+Sticks are centred at 64 (8192 for bend) and the publisher's deadzone makes rest
+land exactly there. Y axes are flipped on the way out, so pushing a stick away
+from you raises the value.
+
+What a control reads *at rest* decides what it can drive. A stick rests at
+centre, so it suits anything with a meaningful middle. A trigger rests at 0,
+which is why neither drives volume (CC 7) or expression (CC 11) here: those are
+silence at 0, so the track would stay mute until you held a trigger down. Map a
+trigger to CC 11 if you want swells, and expect exactly that.
+
+### In Logic
+
+Start the node before Logic. The virtual port exists only while the process
+runs, so a node started afterwards may not appear until Logic rescans.
+
+Playing needs no setup at all: Logic routes every enabled input to the
+record-enabled track. Load Drum Kit Designer on a Software Instrument track, arm
+it, and the pad plays it — the notes above are where that kit already keeps its
+drums.
+
+Pointing a stick at a specific plug-in parameter takes Learn mode:
+
+1. Select the track and open the plug-in window.
+2. `⌘K` — Controller Assignments opens with Learn on. (Logic Pro → Control
+   Surfaces → Controller Assignments, if that shortcut is bound elsewhere.)
+3. Click the parameter in the plug-in.
+4. Move the stick or trigger. Whatever moves gets the assignment.
+5. `⌘K` to close. Leave Learn on and the next thing you touch is reassigned.
+
+Smart Controls (`B`) are quicker for a handful of knobs: select one, open the
+inspector, hit Learn under External Assignment.
+
+Transport would need the Expert view of the same window: switch to it, set Class
+to Key Command, choose Play or Stop or Record, then Learn and press a control.
+Nothing is assigned that way here — the d-pad plays drums instead — but D-pad
+right is free if you want one.
+
+Two things that look like bugs and are not:
+
+- A silent track usually means a controller resting at 0 on something that
+  treats 0 as off — volume, expression, a closed filter. Check what the map
+  sends at rest before suspecting the port.
+- Learn binds whatever moves, and a released stick springs back through dozens
+  of values on its way to centre. Let go before clicking the next parameter.
+
+If Logic sees nothing, check Settings → MIDI → Inputs, where a port can be
+switched off. `--list` will not reveal that: it lists what this machine can send
+*to*, not who is listening.
+
+Where the bus repeats itself, this node does the opposite: it holds the last
+value sent for every control and emits only changes, because MIDI is events over
+a reliable local connection and an unchanged CC re-sent 250 times a second is
+just flooding. Two consequences fall out of that. A `seq` that goes backwards
+means the publisher restarted, so the cache is dropped and every control re-sent.
+Half a second of silence releases every held note, so a publisher that dies
+mid-press doesn't leave one ringing.
+
+```sh
+.venv/bin/python nodes/midi_node.py --list          # what CoreMIDI can see
+.venv/bin/python nodes/midi_node.py --open IAC      # use the IAC Driver instead
+.venv/bin/python nodes/midi_node.py --channel 2
+```
+
+
+# Video
+- Showing both windows at the bottom 
+- Diagram with what's happening with my server too
+- How to get it working in general
+- panning
+- 

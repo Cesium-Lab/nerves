@@ -59,6 +59,9 @@ def main() -> int:
     parser.add_argument("--node", default=socket.gethostname().split(".")[0][:8])
     parser.add_argument("--to", type=target, action="append", default=[], metavar="HOST:PORT",
                         help=f"override the target list (default: {', '.join(TARGETS)})")
+    parser.add_argument("--rate", type=float, default=RATE, metavar="HZ",
+                        help=f"frames per second (default {RATE:g}); raise it for a subscriber "
+                             "like midi_node.py, where poll jitter is audible")
     args = parser.parse_args()
 
     # Pygame detects controllers (super super clutch)
@@ -91,7 +94,7 @@ def main() -> int:
                 value = 0.0
             axes.append(value)
         pub.send(tuple(axes), sum(pad.get_button(i) << i for i in range(pad.get_numbuttons())))
-        time.sleep(1 / RATE)
+        time.sleep(1 / args.rate)
 
 
 if __name__ == "__main__":
