@@ -215,6 +215,20 @@ mid-press doesn't leave one ringing.
 ```
 
 
+# TODO
+- Read through `xbox_publisher.py` properly and break it apart. Reading the pad and
+  publishing frames are two jobs in one `main()`, and the loop body knows about trigger
+  scaling, deadzones and the wire layout all at once
+- Confirm the triggers really rest at 0 on the wire rather than -1 — the warm-up race in
+  `trigger_rest()` is a guess until something watches it. Matters more now that LT and RT
+  are drums and need to cross 0.5
+- Buttons are levels in a snapshot, so a press shorter than a frame is invisible. Either
+  put edges on the wire or keep polling fast and accept it
+- One process should own the pad; two publishers were running at once at one point
+- `Publisher.send` stops at the first target that accepts, so pointing at loopback for
+  MIDI means mr-ray gets nothing. Fanout in `bus.py` would feed the site and Logic together
+- Velocity is a fixed number per button. RT's travel could set the crash velocity instead
+
 # Video
 - Showing both windows at the bottom 
 - Diagram with what's happening with my server too
