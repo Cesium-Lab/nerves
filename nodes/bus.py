@@ -21,7 +21,7 @@ PORT = 5810  # 5800-5899 is "development and debugging" in heart's port map
 # mr-ray resolves through Tailscale MagicDNS to 100.115.33.104, so the first and
 # last entries are the same path by different names; the middle one is the
 # direct LAN route.
-TARGETS = ("mr-ray", "192.168.0.13", "100.115.33.104")
+TARGETS = ("192.168.0.13", "mr-ray", "100.115.33.104")
 DESTS = tuple((host, PORT) for host in TARGETS)
 
 

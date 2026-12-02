@@ -18,8 +18,8 @@ Frames are unicast to the first address that accepts a send, tried in order:
 
 | # | Target | Path |
 | ---: | --- | --- |
-| 1 | `mr-ray` | Tailscale MagicDNS → `100.115.33.104` |
-| 2 | `192.168.0.13` | direct on the home LAN |
+| 1 | `192.168.0.13` | direct on the home LAN |
+| 2 | `mr-ray` | Tailscale MagicDNS → `100.115.33.104` |
 | 3 | `100.115.33.104` | Tailscale address, if MagicDNS is down |
 
 Note that 1 and 3 are the same path by different names, so as listed the LAN
