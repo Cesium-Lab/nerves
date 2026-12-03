@@ -129,7 +129,7 @@ measurement, computed on the box the device is plugged into.
 python3 nodes/demo_node.py                         # no hardware, proves the path
 python3 nodes/audio_node.py --list                 # which inputs exist
 python3 nodes/audio_node.py --device scarlett
-python3 nodes/midi_in_node.py --port alesis
+python3 nodes/midi_in_node.py --port v49
 ```
 
 They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
@@ -152,6 +152,48 @@ with a 5 Hz keepalive underneath: notes are short and a 30 Hz snapshot would mis
 a quick tap. Its `keys` is the keyboard's *state*, not a performance — a note
 played and released between two frames never happened as far as the bus is
 concerned. Recording what was played is a different job (heart's MIDI logger).
+## Playing the V49 on cesiumlab.net
+
+The piano page (`/music/piano`, in heart) reads a MIDI keyboard itself through the
+browser's Web MIDI API, so this doesn't involve the bus or any node. Plug the keyboard
+into the laptop, open the page there, and the sound comes out of the laptop's speakers.
+mr-ray only serves the page.
+
+The change lives in `~/cesium/heart/frontend/src/pages/music/piano.astro`, edited on the
+laptop. Nothing reaches the site until mr-ray has it and rebuilds:
+
+```sh
+# laptop
+cd ~/cesium/heart
+git add frontend/src/pages/music/piano.astro
+git commit -m "Piano: play from a MIDI keyboard"
+git push                                  # the branch you are on (games, at the time of writing)
+
+# mr-ray
+cd ~/cesium/heart
+git pull                                  # merge it into the branch mr-ray serves first
+./scripts/publish.sh                      # rebuild and swap in, ~10 s, no sudo
+```
+
+To try it before publishing, preview on the laptop (needs Node >= 22.19, `brew install node`):
+
+```sh
+cd ~/cesium/heart/frontend && npm ci && npm run dev    # then open localhost:4321/music/piano
+```
+
+Then:
+
+1. Open the page in **Chrome or Edge**. Safari has no Web MIDI, and the page says so.
+2. Allow MIDI when Chrome asks. The line under the Sustain button should say `MIDI: V49 Out, ...`.
+3. **Click the page once.** Browsers keep a page silent until it's clicked, and MIDI notes
+   don't count.
+4. Play. Velocity and the sustain pedal work, the sidebar picks the instrument, and the
+   on-screen keys light up for C4–A5. The page's Z/X octave shift doesn't apply; use the
+   V49's octave buttons.
+
+If nothing shows up, run `python3 nodes/midi_in_node.py --list`. If `V49 Out` isn't
+listed, the laptop can't see the keyboard, and no browser will either.
+
 ## MIDI
 
 `midi_node.py` turns frames into MIDI on a virtual CoreMIDI source. Logic sees it

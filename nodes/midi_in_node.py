@@ -7,7 +7,7 @@ on a phone.
 
     pip install python-rtmidi
     python3 nodes/midi_in_node.py --list
-    python3 nodes/midi_in_node.py --port alesis
+    python3 nodes/midi_in_node.py --port v49
 
 Held notes go in `keys`; the continuous controls go in channels. Unlike the other nodes this
 one sends on change rather than on a clock: notes are short, and a 30 Hz snapshot would miss
@@ -47,7 +47,7 @@ def target(text: str) -> tuple[str, int]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", default="", help="substring of the MIDI input's name")
+    parser.add_argument("--port", default="", help="substring of the MIDI input's name (the Alesis is 'V49')")
     parser.add_argument("--list", action="store_true", help="print the MIDI inputs and exit")
     parser.add_argument("--dev", default="midi", help="the name this appears under on the bus")
     parser.add_argument("--node", default=socket.gethostname().split(".")[0][:16])
@@ -65,7 +65,9 @@ def main() -> int:
 
     wanted = [i for i, name in enumerate(ports) if args.port.lower() in name.lower()]
     if not wanted:
-        print(f"no MIDI input matching {args.port!r}; try --list", file=sys.stderr)
+        # Devices name themselves by model, not maker: the Alesis shows up as "V49 Out".
+        print(f"no MIDI input matching {args.port!r}; inputs here: {', '.join(ports)}",
+              file=sys.stderr)
         return 1
     midi.open_port(wanted[0])
     print(f"{ports[wanted[0]]}", file=sys.stderr)
