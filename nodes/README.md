@@ -123,13 +123,13 @@ measurement, computed on the box the device is plugged into.
 | --- | --- | --- | --- |
 | `demo_node.py` | nothing | stdlib | fake audio + keyboard, to test the path |
 | `audio_node.py` | any audio input (Scarlett Solo) | `sounddevice numpy` | `peak` `rms` `pitch` `midi` `cents` |
-| `midi_in_node.py` | any MIDI controller (Alesis) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
+| `midi_in_node.py` | any MIDI controller (Alesis V49) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
 
 ```sh
 python3 nodes/demo_node.py                         # no hardware, proves the path
 python3 nodes/audio_node.py --list                 # which inputs exist
 python3 nodes/audio_node.py --device scarlett
-python3 nodes/midi_in_node.py --port v49
+python3 nodes/midi_in_node.py --port v49            # it enumerates as "V49 Out"
 ```
 
 They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
@@ -193,6 +193,23 @@ Then:
 
 If nothing shows up, run `python3 nodes/midi_in_node.py --list`. If `V49 Out` isn't
 listed, the laptop can't see the keyboard, and no browser will either.
+
+### Hearing it on another machine
+
+The piano page above makes its sound in the same browser the keyboard is plugged into. To
+hear it *somewhere else*, publish the keyboard onto the bus instead and press **Monitor** on
+its tile at [cesiumlab.net/nerves/devices/](https://cesiumlab.net/nerves/devices/):
+
+```sh
+python3 nodes/midi_in_node.py --port v49 --dev v49
+```
+
+No audio crosses the network — it cannot, a datagram is 4 KB. What crosses is which notes are
+down, the last velocity and the pedal, and the page resynthesises from that. Any number of
+browsers can monitor the same keyboard at once, each making its own sound. Budget tens of
+milliseconds of delay (publisher → UDP → SSE → browser → audio): this is for hearing what
+someone is playing, not for playing along with them. A chord shares one velocity, since `vel`
+is the last note-on rather than one value per note.
 
 ## MIDI
 

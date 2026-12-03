@@ -7,7 +7,7 @@ on a phone.
 
     pip install python-rtmidi
     python3 nodes/midi_in_node.py --list
-    python3 nodes/midi_in_node.py --port v49
+    python3 nodes/midi_in_node.py --port v49      # the Alesis enumerates as "V49 Out"
 
 Held notes go in `keys`; the continuous controls go in channels. Unlike the other nodes this
 one sends on change rather than on a clock: notes are short, and a 30 Hz snapshot would miss
@@ -65,9 +65,11 @@ def main() -> int:
 
     wanted = [i for i, name in enumerate(ports) if args.port.lower() in name.lower()]
     if not wanted:
-        # Devices name themselves by model, not maker: the Alesis shows up as "V49 Out".
-        print(f"no MIDI input matching {args.port!r}; inputs here: {', '.join(ports)}",
-              file=sys.stderr)
+        # Print what IS here rather than just saying no. The name is never what you expect --
+        # the Alesis V49 enumerates as "V49 Out", with no "Alesis" in it anywhere.
+        print(f"no MIDI input matching {args.port!r}. Found:", file=sys.stderr)
+        for i, name in enumerate(ports):
+            print(f"  {i:3d}  {name}", file=sys.stderr)
         return 1
     midi.open_port(wanted[0])
     print(f"{ports[wanted[0]]}", file=sys.stderr)
