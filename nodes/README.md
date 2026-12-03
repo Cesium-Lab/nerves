@@ -65,6 +65,93 @@ consecutive frames, and watch `seq` for gaps. Read the stream raw with
 JSON over a binary layout costs ~5 KB/s at 60 Hz and buys a packet that
 explains itself on the wire. If a battery-powered node ever makes that trade
 wrong, a compact encoding can come back as a second schema version.
+
+## Any device: the v3 frame
+
+v1 above means "an Xbox pad" — `axes` is LX, LY, RX, RY, LT, RT by position — and
+v2 (in heart, for the phone) means "an iPhone". Both are closed, so each new
+device used to cost three edits: a schema version here, a branch in heart's
+`validate()`, and a hand-written page. v3 closes none of them. **The node names
+its own channels and the page draws whatever arrives**, so adding a device is
+writing one adapter in this folder and touching nothing else.
+
+Two shapes share the version, told apart by which key is present:
+
+```json
+{"v":3,"node":"psyche","dev":"scarlett","seq":7,"t":1764547200.5,
+ "ch":{"peak":-6.2,"rms":-14.1},"bits":1}
+{"v":3,"node":"psyche","dev":"scarlett","seq":8,"t":1764547200.5,
+ "desc":{"ch":{"peak":{"unit":"dBFS","lo":-60,"hi":0}},"bits":["signal","clip"]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `node` | which box it is plugged into |
+| `dev` | which device on that box — `node`+`dev` identifies a publisher |
+| `ch` | channel name → value. At most 16, names ≤ 12 ascii characters |
+| `bits` | a 16-bit field of on/off states, low bit first |
+| `keys` | optional: active discrete items, ≤ 16 of them (MIDI note numbers) |
+| `desc` | the channels' units and ranges, and names for the bits |
+
+The descriptor **repeats every two seconds** instead of being sent once at
+startup, so a page opened at any moment catches up rather than waiting for a
+restart. That is how this bus already thinks: every frame is a full snapshot, so
+what is lost is corrected by the next one and never retransmitted. A node that
+never declares a channel still works — the page auto-scales from the range it
+has seen; declaring ranges just stops the axes moving.
+
+`node.py` is the helper. A node reads as its own description:
+
+```python
+n = Node("scarlett")
+n.channel("peak", -60, 0, "dBFS").channel("pitch", 0, 1200, "Hz").bits("signal", "clip")
+n.send({"peak": -6.2, "pitch": 440.0}, bits=1)
+```
+
+It targets **loopback when it is running on mr-ray and the network otherwise**,
+so the same command works whichever box the device is plugged into — without it,
+a node on mr-ray would resolve `mr-ray` through Tailscale and take a WireGuard
+round trip to reach a socket on its own loopback. `--to` still overrides.
+
+Numbers only. A datagram is capped at 4 KB and heart's receive buffer is 2048
+bytes, so audio and pixels are categorically out; what crosses is the
+measurement, computed on the box the device is plugged into.
+
+### The adapters
+
+| Node | Device | Needs | Publishes |
+| --- | --- | --- | --- |
+| `demo_node.py` | nothing | stdlib | fake audio + keyboard, to test the path |
+| `audio_node.py` | any audio input (Scarlett Solo) | `sounddevice numpy` | `peak` `rms` `pitch` `midi` `cents` |
+| `midi_in_node.py` | any MIDI controller (Alesis) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
+
+```sh
+python3 nodes/demo_node.py                         # no hardware, proves the path
+python3 nodes/audio_node.py --list                 # which inputs exist
+python3 nodes/audio_node.py --device scarlett
+python3 nodes/midi_in_node.py --port alesis
+```
+
+They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
+descriptor.
+
+`audio_node.py` measures rather than records: peak and RMS in dBFS, and pitch by
+autocorrelation over an 85 ms window, which is what a meter and a tuner need. Two
+things about the pitch that are worth not rediscovering. It steps past the
+autocorrelation's **main lobe** before searching — a pure 82 Hz sine still
+correlates 0.91 with itself at the shortest lag in range, so searching from the
+bottom reports a low E as a high D (this was a real bug, caught on a synthetic
+low E). And it prefers the **earliest** strong lag over the strongest one,
+because a signal correlates nearly as well at twice its period, which otherwise
+reports the note an octave down about half the time. Accurate to about 2 cents
+across 82–880 Hz on synthetic tones; reports 0 for silence, DC and noise rather
+than guessing.
+
+`midi_in_node.py` sends **on change** rather than on a clock, capped at 120 Hz
+with a 5 Hz keepalive underneath: notes are short and a 30 Hz snapshot would miss
+a quick tap. Its `keys` is the keyboard's *state*, not a performance — a note
+played and released between two frames never happened as far as the bus is
+concerned. Recording what was played is a different job (heart's MIDI logger).
 ## MIDI
 
 `midi_node.py` turns frames into MIDI on a virtual CoreMIDI source. Logic sees it

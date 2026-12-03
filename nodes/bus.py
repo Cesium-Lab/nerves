@@ -71,6 +71,15 @@ class Publisher:
     def send(self, axes: tuple[float, ...], buttons: int) -> None:
         data = Frame(self.node, self.seq, time.time(), axes, buttons).encode()
         self.seq += 1  # counts frames produced, so a dropped one shows as a gap
+        self.send_raw(data)
+
+    def send_raw(self, data: bytes) -> None:
+        """Put one datagram on the bus, whatever it encodes.
+
+        The v1 frame above is no longer the only thing on this wire: node.py builds v3 frames
+        and hands the bytes straight to here. Keeping the transport separate from the encoding
+        means a new schema inherits the target rotation instead of reimplementing it.
+        """
         for _ in range(len(self.dests)):
             try:
                 self.sock.sendto(data, self.dests[0])
