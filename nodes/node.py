@@ -93,7 +93,6 @@ class Node:
         self.pub = Publisher(self.node, dests or auto_dests())
         self.chans: dict[str, dict] = {}
         self.bit_names: list[str] = []
-        self.key_range: tuple[int, int] | None = None
         self.seq = 0
         self.desc_every = desc_every
         self._next_desc = 0.0
@@ -111,27 +110,13 @@ class Node:
         self.bit_names = [_name(n, "bit") for n in names][:16]
         return self
 
-    def keyrange(self, lo: int, hi: int) -> Node:
-        """Declare that this node sends `keys`, and over what span.
-
-        Without this a page cannot know a device is a keyboard until a note actually arrives,
-        which is too late to offer anything that acts on notes -- /nerves/devices/ hid its
-        Monitor button until the first keypress, so there was nothing to press. Declaring the
-        span also lets the page draw the right number of keys instead of assuming an octave.
-        """
-        self.key_range = (int(lo), int(hi))
-        return self
-
     def _emit(self, body: dict) -> None:
         body = {"v": VERSION, "node": self.node, "dev": self.dev, "seq": self.seq, "t": round(time.time(), 6), **body}
         self.seq += 1  # every datagram, so a gap in seq is a dropped datagram
         self.pub.send_raw((json.dumps(body, separators=(",", ":")) + "\n").encode())
 
     def describe(self) -> None:
-        desc: dict = {"ch": self.chans, "bits": self.bit_names}
-        if self.key_range:
-            desc["keys"] = list(self.key_range)
-        self._emit({"desc": desc})
+        self._emit({"desc": {"ch": self.chans, "bits": self.bit_names}})
         self._next_desc = time.monotonic() + self.desc_every
 
     def send(self, values: dict, bits: int = 0, keys: list[int] | None = None) -> None:
@@ -145,6 +130,11 @@ class Node:
             self.describe()
         ch = {k: round(_finite(v), 4) for k, v in values.items() if k in self.chans}
         body: dict = {"ch": ch, "bits": int(bits) & 0xFFFF}
-        if keys:
+        # `keys=[]` is published, `keys=None` is not. The difference is the whole point: an
+        # empty list says "a keyboard with nothing held", an absent field says "not a keyboard".
+        # Omitting the empty list instead would make a consumer wait for a keypress to learn
+        # what kind of device this is, which is exactly the descriptor dependency this bus is
+        # built to avoid -- every frame is a complete snapshot. It costs 11 bytes.
+        if keys is not None:
             body["keys"] = sorted({int(k) & 0x7F for k in keys})[:MAX_KEYS]
         self._emit(body)

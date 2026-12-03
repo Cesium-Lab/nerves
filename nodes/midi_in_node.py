@@ -52,8 +52,6 @@ def main() -> int:
     parser.add_argument("--dev", default="midi", help="the name this appears under on the bus")
     parser.add_argument("--node", default=socket.gethostname().split(".")[0][:16])
     parser.add_argument("--to", type=target, action="append", default=[], metavar="HOST:PORT")
-    parser.add_argument("--range", default="36:96", metavar="LO:HI",
-                        help="MIDI note span this keyboard covers (default C2-C7)")
     args = parser.parse_args()
 
     midi = rtmidi.MidiIn()
@@ -79,8 +77,6 @@ def main() -> int:
     n = Node(args.dev, node=args.node, dests=tuple(args.to) or None)
     n.channel("vel", 0, 1).channel("mod", 0, 1).channel("bend", -1, 1).channel("held", 0, 16)
     n.bits("sustain", "keys")
-    lo, _, hi = args.range.partition(":")
-    n.keyrange(int(lo), int(hi or lo))
 
     held: set[int] = set()
     vel = mod = bend = 0.0
