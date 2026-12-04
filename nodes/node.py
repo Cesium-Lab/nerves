@@ -93,6 +93,7 @@ class Node:
         self.pub = Publisher(self.node, dests or auto_dests())
         self.chans: dict[str, dict] = {}
         self.bit_names: list[str] = []
+        self.kit_map: str | None = None
         self.seq = 0
         self.desc_every = desc_every
         self._next_desc = 0.0
@@ -110,13 +111,26 @@ class Node:
         self.bit_names = [_name(n, "bit") for n in names][:16]
         return self
 
+    def kit(self, drum_map: str = "gm") -> Node:
+        """Say that `keys` are drums on this map, struck rather than held.
+
+        A page told nothing plays `keys` as a keyboard. Told this, it plays each note that
+        appears as a one-shot drum and ignores the release -- a kick held down for a second
+        is the same kick.
+        """
+        self.kit_map = _name(drum_map, "kit")
+        return self
+
     def _emit(self, body: dict) -> None:
         body = {"v": VERSION, "node": self.node, "dev": self.dev, "seq": self.seq, "t": round(time.time(), 6), **body}
         self.seq += 1  # every datagram, so a gap in seq is a dropped datagram
         self.pub.send_raw((json.dumps(body, separators=(",", ":")) + "\n").encode())
 
     def describe(self) -> None:
-        self._emit({"desc": {"ch": self.chans, "bits": self.bit_names}})
+        desc: dict = {"ch": self.chans, "bits": self.bit_names}
+        if self.kit_map:
+            desc["kit"] = self.kit_map
+        self._emit({"desc": desc})
         self._next_desc = time.monotonic() + self.desc_every
 
     def send(self, values: dict, bits: int = 0, keys: list[int] | None = None) -> None:

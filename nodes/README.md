@@ -9,6 +9,8 @@ server (`heart` on `mr-ray`) to consume.
 - `to_midi.py` — bus → a virtual MIDI port, for Logic and anything else
   listening to CoreMIDI. Subscribes like any other consumer; no hardware
   dependency, no pygame.
+- `kit.py` — the drum kit the pad plays, shared by `to_midi.py` and `drums.py`
+  so Logic and heart agree on which button is the snare.
 
 ```sh
 .venv/bin/python nodes/xbox.py
@@ -91,7 +93,7 @@ Two shapes share the version, told apart by which key is present:
 | `ch` | channel name → value. At most 16, names ≤ 12 ascii characters |
 | `bits` | a 16-bit field of on/off states, low bit first |
 | `keys` | active discrete items, ≤ 16 (MIDI note numbers). **`[]` when none are held; absent only if the device has no notes at all** — so one frame tells a consumer whether this is a keyboard, with no descriptor needed |
-| `desc` | the channels' units and ranges, and names for the bits |
+| `desc` | the channels' units and ranges, and names for the bits. `"kit":"gm"` in it says `keys` are GM drums, struck rather than held |
 
 The descriptor **repeats every two seconds** instead of being sent once at
 startup, so a page opened at any moment catches up rather than waiting for a
@@ -125,6 +127,7 @@ measurement, computed on the box the device is plugged into.
 | `audio.py` | any audio input (Scarlett Solo) | `sounddevice numpy` | `peak` `rms` `pitch` `midi` `cents` |
 | `midi.py` | any MIDI controller (Alesis V49) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
 | `keys.py` | the computer keyboard, as a piano | `pynput` | `vel` `held` `octave` + `keys` |
+| `drums.py` | the Xbox pad, as a drum kit | `pygame` | `vel` `pedal` + `keys`, with `"kit":"gm"` |
 
 ```sh
 python3 nodes/demo.py                  # no hardware, proves the path
@@ -132,6 +135,7 @@ python3 nodes/audio.py --list          # which inputs exist
 python3 nodes/audio.py --device scarlett
 python3 nodes/midi.py --port v49       # it enumerates as "V49 Out"
 python3 nodes/keys.py                  # ` arms and disarms it
+python3 nodes/drums.py                 # the pad's kit, for Monitor
 ```
 
 They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
@@ -216,6 +220,35 @@ browsers can monitor the same keyboard at once, each making its own sound. Budge
 milliseconds of delay (publisher → UDP → SSE → browser → audio): this is for hearing what
 someone is playing, not for playing along with them. A chord shares one velocity, since `vel`
 is the last note-on rather than one value per note.
+
+## Drums on heart
+
+The kit below (in `kit.py`) plays in two places on cesiumlab.net, as well as in Logic.
+
+**Played here: `/music/drums`.** The page reads the pad through the browser's Gamepad
+API, the way the piano page reads the V49 through Web MIDI. No node and no bus are
+involved, and the sound comes out of the machine the pad is paired to. This is the
+low-latency path, so use it to play. Open it in Chrome or Edge, click once (a controller
+press doesn't unlock audio), and press a button so the browser exposes the pad. Its
+map is a copy of `kit.py`, so change both together.
+
+**Heard somewhere else: `drums.py` → Monitor.** `drums.py` publishes the kit as v3,
+and **Monitor drums** on its tile at cesiumlab.net/nerves/devices/ plays it in that
+browser:
+
+```sh
+python3 nodes/drums.py
+```
+
+Its `keys` are the GM notes being held, and the descriptor's `"kit":"gm"` tells the page
+to play each newly appearing note as a one-shot drum instead of a piano key. `keys` is
+state but a hit is an event, and the two disagree on a roll: with A holding the kick,
+striking it again on d-pad down leaves `keys` at `[36]` throughout. So a re-strike sends
+one extra frame without the note first. That frame is the bus's equivalent of
+`to_midi.py`'s note-off before a note-on. If that datagram is dropped, that hit is lost.
+Frames go out on change, with a 30 Hz keepalive so a dropped frame arrives late rather
+than not at all. Budget the same tens of milliseconds as the keyboard Monitor: this path
+is for listening, not for playing along.
 
 ## MIDI
 
