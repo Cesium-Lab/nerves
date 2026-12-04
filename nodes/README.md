@@ -5,14 +5,14 @@ server (`heart` on `mr-ray`) to consume.
 
 - `bus.py` — wire format and UDP transport. No hardware dependencies, so a
   headless subscriber can import it.
-- `xbox_publisher.py` — Bluetooth Xbox controller → bus at 60 Hz.
-- `midi_node.py` — bus → a virtual MIDI port, for Logic and anything else
+- `xbox.py` — Bluetooth Xbox controller → bus at 60 Hz.
+- `to_midi.py` — bus → a virtual MIDI port, for Logic and anything else
   listening to CoreMIDI. Subscribes like any other consumer; no hardware
   dependency, no pygame.
 
 ```sh
-.venv/bin/python nodes/xbox_publisher.py
-.venv/bin/python nodes/xbox_publisher.py --to 127.0.0.1:42810
+.venv/bin/python nodes/xbox.py
+.venv/bin/python nodes/xbox.py --to 127.0.0.1:42810
 ```
 
 ## Targets
@@ -121,21 +121,23 @@ measurement, computed on the box the device is plugged into.
 
 | Node | Device | Needs | Publishes |
 | --- | --- | --- | --- |
-| `demo_node.py` | nothing | stdlib | fake audio + keyboard, to test the path |
-| `audio_node.py` | any audio input (Scarlett Solo) | `sounddevice numpy` | `peak` `rms` `pitch` `midi` `cents` |
-| `midi_in_node.py` | any MIDI controller (Alesis V49) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
+| `demo.py` | nothing | stdlib | fake audio + keyboard, to test the path |
+| `audio.py` | any audio input (Scarlett Solo) | `sounddevice numpy` | `peak` `rms` `pitch` `midi` `cents` |
+| `midi.py` | any MIDI controller (Alesis V49) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
+| `keys.py` | the computer keyboard, as a piano | `pynput` | `vel` `held` `octave` + `keys` |
 
 ```sh
-python3 nodes/demo_node.py                         # no hardware, proves the path
-python3 nodes/audio_node.py --list                 # which inputs exist
-python3 nodes/audio_node.py --device scarlett
-python3 nodes/midi_in_node.py --port v49            # it enumerates as "V49 Out"
+python3 nodes/demo.py                  # no hardware, proves the path
+python3 nodes/audio.py --list          # which inputs exist
+python3 nodes/audio.py --device scarlett
+python3 nodes/midi.py --port v49       # it enumerates as "V49 Out"
+python3 nodes/keys.py                  # ` arms and disarms it
 ```
 
 They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
 descriptor.
 
-`audio_node.py` measures rather than records: peak and RMS in dBFS, and pitch by
+`audio.py` measures rather than records: peak and RMS in dBFS, and pitch by
 autocorrelation over an 85 ms window, which is what a meter and a tuner need. Two
 things about the pitch that are worth not rediscovering. It steps past the
 autocorrelation's **main lobe** before searching — a pure 82 Hz sine still
@@ -147,7 +149,7 @@ reports the note an octave down about half the time. Accurate to about 2 cents
 across 82–880 Hz on synthetic tones; reports 0 for silence, DC and noise rather
 than guessing.
 
-`midi_in_node.py` sends **on change** rather than on a clock, capped at 120 Hz
+`midi.py` sends **on change** rather than on a clock, capped at 120 Hz
 with a 5 Hz keepalive underneath: notes are short and a 30 Hz snapshot would miss
 a quick tap. Its `keys` is the keyboard's *state*, not a performance — a note
 played and released between two frames never happened as far as the bus is
@@ -191,7 +193,7 @@ Then:
    on-screen keys light up for C4–A5. The page's Z/X octave shift doesn't apply; use the
    V49's octave buttons.
 
-If nothing shows up, run `python3 nodes/midi_in_node.py --list`. If `V49 Out` isn't
+If nothing shows up, run `python3 nodes/midi.py --list`. If `V49 Out` isn't
 listed, the laptop can't see the keyboard, and no browser will either.
 
 ### Hearing it on another machine
@@ -201,8 +203,12 @@ hear it *somewhere else*, publish the keyboard onto the bus instead and press **
 its tile at [cesiumlab.net/nerves/devices/](https://cesiumlab.net/nerves/devices/):
 
 ```sh
-python3 nodes/midi_in_node.py --port v49 --dev v49
+python3 nodes/midi.py --port v49 --dev v49
 ```
+
+No V49 to hand? `keys.py` publishes the same frame from the computer keyboard, laid out as
+on the piano page (A S D F… white keys from middle C, W E T… black, Z/X octave, Space
+sustain), so Monitor plays it the same way.
 
 No audio crosses the network — it cannot, a datagram is 4 KB. What crosses is which notes are
 down, the last velocity and the pedal, and the page resynthesises from that. Any number of
@@ -213,7 +219,7 @@ is the last note-on rather than one value per note.
 
 ## MIDI
 
-`midi_node.py` turns frames into MIDI on a virtual CoreMIDI source. Logic sees it
+`to_midi.py` turns frames into MIDI on a virtual CoreMIDI source. Logic sees it
 as an ordinary input — no driver, no config file — and Controller Assignments in
 Learn mode does the rest: wiggle a stick, click the parameter.
 
@@ -233,8 +239,8 @@ Keep it local. Nothing musical should cross the network, so point the publisher
 at loopback and run both on this machine:
 
 ```sh
-.venv/bin/python nodes/xbox_publisher.py --to 127.0.0.1:42810 --rate 250
-.venv/bin/python nodes/midi_node.py
+.venv/bin/python nodes/xbox.py --to 127.0.0.1:42810 --rate 250
+.venv/bin/python nodes/to_midi.py
 ```
 
 Note that `--to` *replaces* the target list rather than adding to it, and
@@ -355,9 +361,9 @@ Half a second of silence releases every held note, so a publisher that dies
 mid-press doesn't leave one ringing.
 
 ```sh
-.venv/bin/python nodes/midi_node.py --list          # what CoreMIDI can see
-.venv/bin/python nodes/midi_node.py --open IAC      # use the IAC Driver instead
-.venv/bin/python nodes/midi_node.py --channel 2
+.venv/bin/python nodes/to_midi.py --list          # what CoreMIDI can see
+.venv/bin/python nodes/to_midi.py --open IAC      # use the IAC Driver instead
+.venv/bin/python nodes/to_midi.py --channel 2
 ```
 
 

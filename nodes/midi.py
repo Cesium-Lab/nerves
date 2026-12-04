@@ -1,13 +1,13 @@
 """Node: a MIDI controller onto the bus. Built for the Alesis keyboard.
 
-The mirror of midi_node.py, which goes the other way (bus -> a virtual CoreMIDI port Logic
+The mirror of to_midi.py, which goes the other way (bus -> a virtual CoreMIDI port Logic
 can see). This one reads a real controller plugged into whichever box it runs on and puts its
 state on the bus, so the keyboard can drive anything downstream: the site, the lights, a page
 on a phone.
 
     pip install python-rtmidi
-    python3 nodes/midi_in_node.py --list
-    python3 nodes/midi_in_node.py --port v49      # the Alesis enumerates as "V49 Out"
+    python3 nodes/midi.py --list
+    python3 nodes/midi.py --port v49      # the Alesis enumerates as "V49 Out"
 
 Held notes go in `keys`; the continuous controls go in channels. Unlike the other nodes this
 one sends on change rather than on a clock: notes are short, and a 30 Hz snapshot would miss

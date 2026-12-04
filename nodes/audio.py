@@ -8,8 +8,8 @@ exactly what a level meter and a tuner need, so the site gets both for whatever 
 into the interface, from anywhere, without the audio ever leaving the machine.
 
     pip install sounddevice numpy
-    python3 nodes/audio_node.py --list
-    python3 nodes/audio_node.py --device scarlett
+    python3 nodes/audio.py --list
+    python3 nodes/audio.py --device scarlett
 
 Pitch is autocorrelation over an 85 ms window: cheap, and honest down to a low E. It reports
 0 when nothing is playing rather than guessing at noise.

@@ -1,4 +1,5 @@
 numpy
 pygame
+pynput
 python-rtmidi
 sounddevice
