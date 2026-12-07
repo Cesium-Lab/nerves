@@ -12,6 +12,13 @@
 
 #include "secrets.h"
 
+// A build env can aim the board at the bus directly (env:mr-ray in platformio.ini), skipping
+// the relay; RELAY_HOST from secrets.h is then ignored.
+#ifdef BUS_HOST
+#undef RELAY_HOST
+#define RELAY_HOST BUS_HOST
+#endif
+
 static const uint16_t PORT = 42810;
 static const char* NODE = "esp32";
 static const char* DEV = "test";
