@@ -1,7 +1,7 @@
 # esp32-test
 
 The smallest ESP32 node: it joins the `giraffe` hotspot and publishes a v3 frame
-(see `nodes/README.md`) ten times a second, as `esp32` / `test`. The frame carries
+(see `nodes/README.md`) ten times a second, as `esp32` / `<route>`. The frame carries
 Wi-Fi RSSI, chip temperature, free heap, uptime, and the BOOT button as bit 0.
 
 ```
@@ -24,3 +24,14 @@ carry mDNS between clients, put the laptop's hotspot IP in `RELAY_HOST` instead
 To check the board without the server, run `nc -ul 42810` on the laptop instead of
 the relay. Once the relay is running, the board shows up as a tile at
 cesiumlab.net/nerves/devices/.
+
+## Which route a frame took
+
+`dev` names the route, so each build is its own tile at /nerves/devices/ and the serial log's
+first line says which one was flashed:
+
+| env | tile | route |
+|---|---|---|
+| `esp32` | `esp32/relay` | hotspot → `relay.py` on the laptop → Tailscale → mr-ray |
+| `mr-ray` | `esp32/lan` | LAN UDP straight to mr-ray (`192.168.0.13`) |
+| `cloud` | `esp32/cloud` | TLS WebSocket to cesiumlab.net with a device token (`./cloud-setup.sh`) |

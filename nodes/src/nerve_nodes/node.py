@@ -24,8 +24,8 @@ auto-scales from the range it has observed; declaring ranges just makes the axes
 discrete items (MIDI note numbers, for the Alesis). Bounded like everything else, so it
 cannot become a general-purpose payload.
 
-Numbers only. This bus carries control data, never media -- see PHONE-NODE.md in heart for
-why pixels and audio are categorically out of a 4 KB datagram.
+Numbers only. This bus carries control data, never media -- see PUBLISH.md in heart
+(backend/services/nerves/) for why pixels and audio are categorically out of a 4 KB frame.
 """
 
 from __future__ import annotations

@@ -3,6 +3,10 @@
 // The bus port only accepts LAN and Tailscale traffic, and a phone hotspot is neither, so
 // frames go to relay.py on a laptop on the same hotspot, which forwards them to mr-ray over
 // Tailscale. The bytes are a complete v3 frame either way; the relay doesn't touch them.
+//
+// Built with -D CLOUD (env:cloud) it sends over the internet instead: a TLS WebSocket to
+// cesiumlab.net/api/nerves/publish, authenticated with a device token (BUS_TOKEN in secrets.h).
+// The server rebuilds each frame and puts it on the bus as a datagram, so it looks the same.
 
 #include <Arduino.h>
 #include <ESPmDNS.h>
@@ -11,6 +15,19 @@
 #include <time.h>
 
 #include "secrets.h"
+
+#ifdef CLOUD
+#include <WebSocketsClient.h>
+
+#include "roots.h"
+#ifndef BUS_TOKEN
+#error "env:cloud needs BUS_TOKEN in secrets.h (see secrets.example.h)"
+#endif
+static const char* CLOUD_HOST = "cesiumlab.net";
+static const char* CLOUD_PATH = "/api/nerves/publish";
+static WebSocketsClient ws;
+static bool wsUp = false;
+#endif
 
 // A build env can aim the board at the bus directly (env:mr-ray in platformio.ini), skipping
 // the relay; RELAY_HOST from secrets.h is then ignored.
@@ -21,7 +38,20 @@
 
 static const uint16_t PORT = 42810;
 static const char* NODE = "esp32";
-static const char* DEV = "test";
+// `dev` names the route the frames take, so each build gets its own tile and you can see which
+// one is live: relay (via relay.py on the laptop), lan (straight to mr-ray, env:mr-ray), cloud
+// (WebSocket to cesiumlab.net, env:cloud). Override with -D DEV_NAME=\"...\" (<= 12 chars,
+// lowercase).
+#ifndef DEV_NAME
+#if defined(CLOUD)
+#define DEV_NAME "cloud"
+#elif defined(BUS_HOST)
+#define DEV_NAME "lan"
+#else
+#define DEV_NAME "relay"
+#endif
+#endif
+static const char* DEV = DEV_NAME;
 static const uint32_t PERIOD_MS = 100;
 static const uint32_t DESC_EVERY_MS = 2000;  // same as node.py: a page opened late catches up
 static const int BOOT_BUTTON = 0;            // GPIO0, the BOOT button, low when pressed
@@ -91,14 +121,55 @@ static double unixNow() {
   return tv.tv_sec + tv.tv_usec / 1e6;
 }
 
+#ifdef CLOUD
+// The login is checked once, at the upgrade, so a 401 shows up only as a failed handshake and
+// a disconnect; the library retries every 2 s. The serial log says which.
+static void connectCloud() {
+  static char auth[160];
+  snprintf(auth, sizeof auth, "Authorization: Bearer %s", BUS_TOKEN);
+  ws.beginSslWithCA(CLOUD_HOST, 443, CLOUD_PATH, ROOT_CAS);
+  ws.setExtraHeaders(auth);
+  ws.setReconnectInterval(2000);
+  ws.onEvent([](WStype_t type, uint8_t* payload, size_t len) {
+    if (type == WStype_CONNECTED) {
+      wsUp = true;
+      nextDesc = millis();  // describe first, so the tile has its channels at once
+      Serial.printf("cloud: connected to %s\n", CLOUD_HOST);
+    } else if (type == WStype_DISCONNECTED) {
+      if (wsUp) Serial.println("cloud: disconnected");
+      else Serial.println("cloud: handshake failed (no network, bad cert, or token rejected)");
+      wsUp = false;
+    }
+  });
+}
+#endif
+
 static void emit(const char* body) {
   char frame[512];
   int n = snprintf(frame, sizeof frame, "{\"v\":3,\"node\":\"%s\",\"dev\":\"%s\",\"seq\":%lu,\"t\":%.3f,%s}\n",
                    NODE, DEV, (unsigned long)seq, unixNow(), body);
-  seq++;  // every datagram, so a gap in seq is a dropped one
+  seq++;  // every frame, so a gap in seq is a dropped one
+#ifdef CLOUD
+  if (wsUp) ws.sendTXT((uint8_t*)frame, n);
+#else
   udp.beginPacket(relay, PORT);
   udp.write((const uint8_t*)frame, n);
   udp.endPacket();
+#endif
+}
+
+// Waits out the frame period while letting the WebSocket run (its handshake, pings and
+// reconnects happen inside ws.loop()); without CLOUD it is a plain delay.
+static void idle(uint32_t ms) {
+#ifdef CLOUD
+  uint32_t until = millis() + ms;
+  do {
+    ws.loop();
+    delay(1);
+  } while ((int32_t)(millis() - until) < 0);
+#else
+  delay(ms);
+#endif
 }
 
 static void describe() {
@@ -112,11 +183,16 @@ static void describe() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.printf("\n%s/%s\n", NODE, DEV);
   pinMode(BOOT_BUTTON, INPUT_PULLUP);
   connectWifi();
-  syncClock();
+  syncClock();  // needed for `t`, and for CLOUD to check the certificate's dates
+#ifdef CLOUD
+  connectCloud();
+#else
   resolveRelay();
   udp.begin(PORT);
+#endif
 }
 
 void loop() {
@@ -131,5 +207,5 @@ void loop() {
            WiFi.RSSI(), temperatureRead(), ESP.getFreeHeap() / 1024.0, (unsigned long)(now / 1000),
            digitalRead(BOOT_BUTTON) == LOW ? 1 : 0);
   emit(body);
-  delay(PERIOD_MS);
+  idle(PERIOD_MS);
 }
