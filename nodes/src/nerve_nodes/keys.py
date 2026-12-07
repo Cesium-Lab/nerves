@@ -6,8 +6,8 @@ The layout is the one /music/piano uses, so the hands carry over: A S D F ... is
 keys from middle C, W E T Y U ... the black ones, Z and X shift an octave, Space is sustain.
 
     pip install pynput
-    python3 nodes/keys.py
-    python3 nodes/keys.py --dev keys --vel 0.6
+    python -m nerve_nodes.keys
+    python -m nerve_nodes.keys --dev keys --vel 0.6
 
 A terminal can't do this. It reports a key going down and never a key coming up, so a held
 note would have no end. pynput reads the keyboard below the terminal, which sees both -- and
@@ -29,8 +29,8 @@ import time
 
 from pynput import keyboard
 
-from bus import PORT
-from node import Node
+from .bus import PORT
+from .node import Node
 
 MAX_HZ = 120.0  # ceiling on change-driven sends, as midi.py
 KEEPALIVE_HZ = 5.0

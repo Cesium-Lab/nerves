@@ -5,7 +5,7 @@ node plays Logic on this machine, this one publishes the drums, so any browser w
 cesiumlab.net/nerves/devices/ open can press Monitor and hear them.
 
     pip install pygame
-    python3 nodes/drums.py
+    python -m nerve_nodes.drums
 
 `keys` is the GM notes the pad is holding and `vel` the loudest strike in the last frame.
 The descriptor says `"kit":"gm"`, which is what tells the page to play each note that
@@ -30,10 +30,10 @@ import time
 
 import pygame
 
-from bus import PORT
-from kit import Kit
-from node import Node
-from xbox import TRIGGERS, scale_trigger, trigger_rest
+from .bus import PORT
+from .kit import Kit
+from .node import Node
+from .xbox import TRIGGERS, scale_trigger, trigger_rest
 
 RATE = 250.0  # polls per second; a press waits up to one period, on top of Bluetooth
 KEEPALIVE_HZ = 30.0

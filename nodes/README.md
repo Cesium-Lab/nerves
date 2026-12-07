@@ -3,6 +3,18 @@
 Edge nodes that read local hardware and publish it onto a UDP bus for the home
 server (`heart` on `mr-ray`) to consume.
 
+It is a package, `nerve_nodes`, so anything else in this repo can import the
+bus (`from nerve_nodes.bus import Publisher`). Install it editable into the venv once;
+the hardware libraries are extras, so a subscriber or relay installs nothing else:
+
+```sh
+.venv/bin/pip install -e nodes            # bus.py and node.py only, stdlib
+.venv/bin/pip install -e 'nodes[all]'     # plus every adapter's hardware library
+.venv/bin/pip install -e 'nodes[midi]'    # or one of: audio, midi, keys, xbox
+```
+
+Run an adapter as a module, with the venv active: `python -m nerve_nodes.demo`.
+
 - `bus.py` — wire format and UDP transport. No hardware dependencies, so a
   headless subscriber can import it.
 - `xbox.py` — Bluetooth Xbox controller → bus at 60 Hz.
@@ -13,8 +25,8 @@ server (`heart` on `mr-ray`) to consume.
   so Logic and heart agree on which button is the snare.
 
 ```sh
-.venv/bin/python nodes/xbox.py
-.venv/bin/python nodes/xbox.py --to 127.0.0.1:42810
+python -m nerve_nodes.xbox
+python -m nerve_nodes.xbox --to 127.0.0.1:42810
 ```
 
 ## Targets
@@ -130,12 +142,12 @@ measurement, computed on the box the device is plugged into.
 | `drums.py` | the Xbox pad, as a drum kit | `pygame` | `vel` `pedal` + `keys`, with `"kit":"gm"` |
 
 ```sh
-python3 nodes/demo.py                  # no hardware, proves the path
-python3 nodes/audio.py --list          # which inputs exist
-python3 nodes/audio.py --device scarlett
-python3 nodes/midi.py --port v49       # it enumerates as "V49 Out"
-python3 nodes/keys.py                  # ` arms and disarms it
-python3 nodes/drums.py                 # the pad's kit, for Monitor
+python -m nerve_nodes.demo                  # no hardware, proves the path
+python -m nerve_nodes.audio --list          # which inputs exist
+python -m nerve_nodes.audio --device scarlett
+python -m nerve_nodes.midi --port v49       # it enumerates as "V49 Out"
+python -m nerve_nodes.keys                  # ` arms and disarms it
+python -m nerve_nodes.drums                 # the pad's kit, for Monitor
 ```
 
 They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
@@ -197,7 +209,7 @@ Then:
    on-screen keys light up for C4–A5. The page's Z/X octave shift doesn't apply; use the
    V49's octave buttons.
 
-If nothing shows up, run `python3 nodes/midi.py --list`. If `V49 Out` isn't
+If nothing shows up, run `python -m nerve_nodes.midi --list`. If `V49 Out` isn't
 listed, the laptop can't see the keyboard, and no browser will either.
 
 ### Hearing it on another machine
@@ -207,7 +219,7 @@ hear it *somewhere else*, publish the keyboard onto the bus instead and press **
 its tile at [cesiumlab.net/nerves/devices/](https://cesiumlab.net/nerves/devices/):
 
 ```sh
-python3 nodes/midi.py --port v49 --dev v49
+python -m nerve_nodes.midi --port v49 --dev v49
 ```
 
 No V49 to hand? `keys.py` publishes the same frame from the computer keyboard, laid out as
@@ -237,7 +249,7 @@ and **Monitor drums** on its tile at cesiumlab.net/nerves/devices/ plays it in t
 browser:
 
 ```sh
-python3 nodes/drums.py
+python -m nerve_nodes.drums
 ```
 
 Its `keys` are the GM notes being held, and the descriptor's `"kit":"gm"` tells the page
@@ -259,7 +271,7 @@ Learn mode does the rest: wiggle a stick, click the parameter.
 Needs `python-rtmidi`:
 
 ```sh
-.venv/bin/pip install -r nodes/requirements.txt
+.venv/bin/pip install -e 'nodes[midi]'
 ```
 
 Watch the name. The unrelated `rtmidi` package on PyPI installs into the same
@@ -272,8 +284,8 @@ Keep it local. Nothing musical should cross the network, so point the publisher
 at loopback and run both on this machine:
 
 ```sh
-.venv/bin/python nodes/xbox.py --to 127.0.0.1:42810 --rate 250
-.venv/bin/python nodes/to_midi.py
+python -m nerve_nodes.xbox --to 127.0.0.1:42810 --rate 250
+python -m nerve_nodes.to_midi
 ```
 
 Note that `--to` *replaces* the target list rather than adding to it, and
@@ -394,9 +406,9 @@ Half a second of silence releases every held note, so a publisher that dies
 mid-press doesn't leave one ringing.
 
 ```sh
-.venv/bin/python nodes/to_midi.py --list          # what CoreMIDI can see
-.venv/bin/python nodes/to_midi.py --open IAC      # use the IAC Driver instead
-.venv/bin/python nodes/to_midi.py --channel 2
+python -m nerve_nodes.to_midi --list      # what CoreMIDI can see
+python -m nerve_nodes.to_midi --open IAC  # use the IAC Driver instead
+python -m nerve_nodes.to_midi --channel 2
 ```
 
 

@@ -13,7 +13,7 @@ import time
 
 import pygame
 
-from bus import DESTS, PORT, TARGETS, Publisher
+from .bus import DESTS, PORT, TARGETS, Publisher
 
 RATE = 60.0
 DEADZONE = 0.08

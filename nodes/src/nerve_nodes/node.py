@@ -35,7 +35,7 @@ import math
 import socket
 import time
 
-from bus import DESTS, PORT, Publisher
+from .bus import DESTS, PORT, Publisher
 
 VERSION = 3
 DESC_EVERY_S = 2.0

@@ -5,8 +5,8 @@ other nodes are about to, including mr-ray itself. It publishes two devices that
 the real ones (a level meter and a keyboard) to prove the whole path end to end: frame ->
 UDP 42810 -> the nerves service -> SSE -> /nerves/devices/.
 
-    python3 nodes/demo.py            # both, at 30 Hz
-    python3 nodes/demo.py --only midi
+    python -m nerve_nodes.demo            # both, at 30 Hz
+    python -m nerve_nodes.demo --only midi
 
 If the page draws these and not your actual device, the problem is in that device's adapter.
 If it draws neither, the problem is the bus or the service.
@@ -20,8 +20,8 @@ import socket
 import sys
 import time
 
-from bus import PORT
-from node import Node
+from .bus import PORT
+from .node import Node
 
 SCALE = [0, 2, 4, 5, 7, 9, 11, 12]  # a major scale, so the fake keyboard plays something
 

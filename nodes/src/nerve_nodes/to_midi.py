@@ -23,8 +23,8 @@ import time
 
 import rtmidi
 
-from bus import PORT, Frame, Subscriber
-from kit import LT, LX, LY, RT, RX, RY, Kit
+from .bus import PORT, Frame, Subscriber
+from .kit import LT, LX, LY, RT, RX, RY, Kit
 
 CHANNEL = 1
 STALE_S = 0.5  # silence longer than this releases held notes, so a dead publisher leaves none ringing

@@ -8,8 +8,8 @@ exactly what a level meter and a tuner need, so the site gets both for whatever 
 into the interface, from anywhere, without the audio ever leaving the machine.
 
     pip install sounddevice numpy
-    python3 nodes/audio.py --list
-    python3 nodes/audio.py --device scarlett
+    python -m nerve_nodes.audio --list
+    python -m nerve_nodes.audio --device scarlett
 
 Pitch is autocorrelation over an 85 ms window: cheap, and honest down to a low E. It reports
 0 when nothing is playing rather than guessing at noise.
@@ -27,8 +27,8 @@ import time
 import numpy as np
 import sounddevice as sd
 
-from bus import PORT
-from node import Node
+from .bus import PORT
+from .node import Node
 
 WINDOW = 4096  # ~85 ms at 48 kHz: seven periods of an 82 Hz low E, enough to correlate
 FLOOR_DB = -60.0  # what silence reports, and the bottom of the meter

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nerve_nodes"
+version = "0.1.0"
+description = "Edge nodes that publish local hardware onto the nerves UDP bus"
+requires-python = ">=3.9"
+dependencies = []  # bus.py and node.py are stdlib only, so a relay or subscriber needs nothing
+
+[project.optional-dependencies]
+audio = ["numpy", "sounddevice"]
+midi = ["python-rtmidi"]
+keys = ["pynput"]
+xbox = ["pygame"]
+all = ["nerve_nodes[audio,midi,keys,xbox]"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+packages = ["nerve_nodes"]

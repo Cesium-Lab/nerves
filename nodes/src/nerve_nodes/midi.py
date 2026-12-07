@@ -6,8 +6,8 @@ state on the bus, so the keyboard can drive anything downstream: the site, the l
 on a phone.
 
     pip install python-rtmidi
-    python3 nodes/midi.py --list
-    python3 nodes/midi.py --port v49      # the Alesis enumerates as "V49 Out"
+    python -m nerve_nodes.midi --list
+    python -m nerve_nodes.midi --port v49      # the Alesis enumerates as "V49 Out"
 
 Held notes go in `keys`; the continuous controls go in channels. Unlike the other nodes this
 one sends on change rather than on a clock: notes are short, and a 30 Hz snapshot would miss
@@ -29,8 +29,8 @@ import time
 
 import rtmidi
 
-from bus import PORT
-from node import Node
+from .bus import PORT
+from .node import Node
 
 MAX_HZ = 120.0  # ceiling on change-driven sends
 KEEPALIVE_HZ = 5.0  # floor, so a late receiver learns the state without touching a key
