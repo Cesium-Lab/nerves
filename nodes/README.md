@@ -5,14 +5,16 @@ server (`heart` on `mr-ray`) to consume.
 
 - `bus.py` — wire format and UDP transport. No hardware dependencies, so a
   headless subscriber can import it.
-- `xbox_publisher.py` — Bluetooth Xbox controller → bus at 60 Hz.
-- `midi_node.py` — bus → a virtual MIDI port, for Logic and anything else
+- `xbox.py` — Bluetooth Xbox controller → bus at 60 Hz.
+- `to_midi.py` — bus → a virtual MIDI port, for Logic and anything else
   listening to CoreMIDI. Subscribes like any other consumer; no hardware
   dependency, no pygame.
+- `kit.py` — the drum kit the pad plays, shared by `to_midi.py` and `drums.py`
+  so Logic and heart agree on which button is the snare.
 
 ```sh
-.venv/bin/python nodes/xbox_publisher.py
-.venv/bin/python nodes/xbox_publisher.py --to 127.0.0.1:42810
+.venv/bin/python nodes/xbox.py
+.venv/bin/python nodes/xbox.py --to 127.0.0.1:42810
 ```
 
 ## Targets
@@ -65,9 +67,192 @@ consecutive frames, and watch `seq` for gaps. Read the stream raw with
 JSON over a binary layout costs ~5 KB/s at 60 Hz and buys a packet that
 explains itself on the wire. If a battery-powered node ever makes that trade
 wrong, a compact encoding can come back as a second schema version.
+
+## Any device: the v3 frame
+
+v1 above means "an Xbox pad" — `axes` is LX, LY, RX, RY, LT, RT by position — and
+v2 (in heart, for the phone) means "an iPhone". Both are closed, so each new
+device used to cost three edits: a schema version here, a branch in heart's
+`validate()`, and a hand-written page. v3 closes none of them. **The node names
+its own channels and the page draws whatever arrives**, so adding a device is
+writing one adapter in this folder and touching nothing else.
+
+Two shapes share the version, told apart by which key is present:
+
+```json
+{"v":3,"node":"psyche","dev":"scarlett","seq":7,"t":1764547200.5,
+ "ch":{"peak":-6.2,"rms":-14.1},"bits":1}
+{"v":3,"node":"psyche","dev":"scarlett","seq":8,"t":1764547200.5,
+ "desc":{"ch":{"peak":{"unit":"dBFS","lo":-60,"hi":0}},"bits":["signal","clip"]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `node` | which box it is plugged into |
+| `dev` | which device on that box — `node`+`dev` identifies a publisher |
+| `ch` | channel name → value. At most 16, names ≤ 12 ascii characters |
+| `bits` | a 16-bit field of on/off states, low bit first |
+| `keys` | active discrete items, ≤ 16 (MIDI note numbers). **`[]` when none are held; absent only if the device has no notes at all** — so one frame tells a consumer whether this is a keyboard, with no descriptor needed |
+| `desc` | the channels' units and ranges, and names for the bits. `"kit":"gm"` in it says `keys` are GM drums, struck rather than held |
+
+The descriptor **repeats every two seconds** instead of being sent once at
+startup, so a page opened at any moment catches up rather than waiting for a
+restart. That is how this bus already thinks: every frame is a full snapshot, so
+what is lost is corrected by the next one and never retransmitted. A node that
+never declares a channel still works — the page auto-scales from the range it
+has seen; declaring ranges just stops the axes moving.
+
+`node.py` is the helper. A node reads as its own description:
+
+```python
+n = Node("scarlett")
+n.channel("peak", -60, 0, "dBFS").channel("pitch", 0, 1200, "Hz").bits("signal", "clip")
+n.send({"peak": -6.2, "pitch": 440.0}, bits=1)
+```
+
+It targets **loopback when it is running on mr-ray and the network otherwise**,
+so the same command works whichever box the device is plugged into — without it,
+a node on mr-ray would resolve `mr-ray` through Tailscale and take a WireGuard
+round trip to reach a socket on its own loopback. `--to` still overrides.
+
+Numbers only. A datagram is capped at 4 KB and heart's receive buffer is 2048
+bytes, so audio and pixels are categorically out; what crosses is the
+measurement, computed on the box the device is plugged into.
+
+### The adapters
+
+| Node | Device | Needs | Publishes |
+| --- | --- | --- | --- |
+| `demo.py` | nothing | stdlib | fake audio + keyboard, to test the path |
+| `audio.py` | any audio input (Scarlett Solo) | `sounddevice numpy` | `peak` `rms` `pitch` `midi` `cents` |
+| `midi.py` | any MIDI controller (Alesis V49) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
+| `keys.py` | the computer keyboard, as a piano | `pynput` | `vel` `held` `octave` + `keys` |
+| `drums.py` | the Xbox pad, as a drum kit | `pygame` | `vel` `pedal` + `keys`, with `"kit":"gm"` |
+
+```sh
+python3 nodes/demo.py                  # no hardware, proves the path
+python3 nodes/audio.py --list          # which inputs exist
+python3 nodes/audio.py --device scarlett
+python3 nodes/midi.py --port v49       # it enumerates as "V49 Out"
+python3 nodes/keys.py                  # ` arms and disarms it
+python3 nodes/drums.py                 # the pad's kit, for Monitor
+```
+
+They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
+descriptor.
+
+`audio.py` measures rather than records: peak and RMS in dBFS, and pitch by
+autocorrelation over an 85 ms window, which is what a meter and a tuner need. Two
+things about the pitch that are worth not rediscovering. It steps past the
+autocorrelation's **main lobe** before searching — a pure 82 Hz sine still
+correlates 0.91 with itself at the shortest lag in range, so searching from the
+bottom reports a low E as a high D (this was a real bug, caught on a synthetic
+low E). And it prefers the **earliest** strong lag over the strongest one,
+because a signal correlates nearly as well at twice its period, which otherwise
+reports the note an octave down about half the time. Accurate to about 2 cents
+across 82–880 Hz on synthetic tones; reports 0 for silence, DC and noise rather
+than guessing.
+
+`midi.py` sends **on change** rather than on a clock, capped at 120 Hz
+with a 5 Hz keepalive underneath: notes are short and a 30 Hz snapshot would miss
+a quick tap. Its `keys` is the keyboard's *state*, not a performance — a note
+played and released between two frames never happened as far as the bus is
+concerned. Recording what was played is a different job (heart's MIDI logger).
+## Playing the V49 on cesiumlab.net
+
+The piano page (`/music/piano`, in heart) reads a MIDI keyboard itself through the
+browser's Web MIDI API, so this doesn't involve the bus or any node. Plug the keyboard
+into the laptop, open the page there, and the sound comes out of the laptop's speakers.
+mr-ray only serves the page.
+
+The change lives in `~/cesium/heart/frontend/src/pages/music/piano.astro`, edited on the
+laptop. Nothing reaches the site until mr-ray has it and rebuilds:
+
+```sh
+# laptop
+cd ~/cesium/heart
+git add frontend/src/pages/music/piano.astro
+git commit -m "Piano: play from a MIDI keyboard"
+git push                                  # the branch you are on (games, at the time of writing)
+
+# mr-ray
+cd ~/cesium/heart
+git pull                                  # merge it into the branch mr-ray serves first
+./scripts/publish.sh                      # rebuild and swap in, ~10 s, no sudo
+```
+
+To try it before publishing, preview on the laptop (needs Node >= 22.19, `brew install node`):
+
+```sh
+cd ~/cesium/heart/frontend && npm ci && npm run dev    # then open localhost:4321/music/piano
+```
+
+Then:
+
+1. Open the page in **Chrome or Edge**. Safari has no Web MIDI, and the page says so.
+2. Allow MIDI when Chrome asks. The line under the Sustain button should say `MIDI: V49 Out, ...`.
+3. **Click the page once.** Browsers keep a page silent until it's clicked, and MIDI notes
+   don't count.
+4. Play. Velocity and the sustain pedal work, the sidebar picks the instrument, and the
+   on-screen keys light up for C4–A5. The page's Z/X octave shift doesn't apply; use the
+   V49's octave buttons.
+
+If nothing shows up, run `python3 nodes/midi.py --list`. If `V49 Out` isn't
+listed, the laptop can't see the keyboard, and no browser will either.
+
+### Hearing it on another machine
+
+The piano page above makes its sound in the same browser the keyboard is plugged into. To
+hear it *somewhere else*, publish the keyboard onto the bus instead and press **Monitor** on
+its tile at [cesiumlab.net/nerves/devices/](https://cesiumlab.net/nerves/devices/):
+
+```sh
+python3 nodes/midi.py --port v49 --dev v49
+```
+
+No V49 to hand? `keys.py` publishes the same frame from the computer keyboard, laid out as
+on the piano page (A S D F… white keys from middle C, W E T… black, Z/X octave, Space
+sustain), so Monitor plays it the same way.
+
+No audio crosses the network — it cannot, a datagram is 4 KB. What crosses is which notes are
+down, the last velocity and the pedal, and the page resynthesises from that. Any number of
+browsers can monitor the same keyboard at once, each making its own sound. Budget tens of
+milliseconds of delay (publisher → UDP → SSE → browser → audio): this is for hearing what
+someone is playing, not for playing along with them. A chord shares one velocity, since `vel`
+is the last note-on rather than one value per note.
+
+## Drums on heart
+
+The kit below (in `kit.py`) plays in two places on cesiumlab.net, as well as in Logic.
+
+**Played here: `/music/drums`.** The page reads the pad through the browser's Gamepad
+API, the way the piano page reads the V49 through Web MIDI. No node and no bus are
+involved, and the sound comes out of the machine the pad is paired to. This is the
+low-latency path, so use it to play. Open it in Chrome or Edge, click once (a controller
+press doesn't unlock audio), and press a button so the browser exposes the pad. Its
+map is a copy of `kit.py`, so change both together.
+
+**Heard somewhere else: `drums.py` → Monitor.** `drums.py` publishes the kit as v3,
+and **Monitor drums** on its tile at cesiumlab.net/nerves/devices/ plays it in that
+browser:
+
+```sh
+python3 nodes/drums.py
+```
+
+Its `keys` are the GM notes being held, and the descriptor's `"kit":"gm"` tells the page
+to play each newly appearing note as a one-shot drum instead of a piano key. `keys` is
+state but a hit is an event, and the two disagree on a roll: with A holding the kick,
+striking it again on d-pad down leaves `keys` at `[36]` throughout. So a re-strike sends
+one extra frame without the note first. That frame is the bus's equivalent of
+`to_midi.py`'s note-off before a note-on. If that datagram is dropped, that hit is lost.
+Frames go out on change, with a 30 Hz keepalive so a dropped frame arrives late rather
+than not at all. Budget the same tens of milliseconds as the keyboard Monitor: this path
+is for listening, not for playing along.
+
 ## MIDI
 
-`midi_node.py` turns frames into MIDI on a virtual CoreMIDI source. Logic sees it
+`to_midi.py` turns frames into MIDI on a virtual CoreMIDI source. Logic sees it
 as an ordinary input — no driver, no config file — and Controller Assignments in
 Learn mode does the rest: wiggle a stick, click the parameter.
 
@@ -87,8 +272,8 @@ Keep it local. Nothing musical should cross the network, so point the publisher
 at loopback and run both on this machine:
 
 ```sh
-.venv/bin/python nodes/xbox_publisher.py --to 127.0.0.1:42810 --rate 250
-.venv/bin/python nodes/midi_node.py
+.venv/bin/python nodes/xbox.py --to 127.0.0.1:42810 --rate 250
+.venv/bin/python nodes/to_midi.py
 ```
 
 Note that `--to` *replaces* the target list rather than adding to it, and
@@ -209,9 +394,9 @@ Half a second of silence releases every held note, so a publisher that dies
 mid-press doesn't leave one ringing.
 
 ```sh
-.venv/bin/python nodes/midi_node.py --list          # what CoreMIDI can see
-.venv/bin/python nodes/midi_node.py --open IAC      # use the IAC Driver instead
-.venv/bin/python nodes/midi_node.py --channel 2
+.venv/bin/python nodes/to_midi.py --list          # what CoreMIDI can see
+.venv/bin/python nodes/to_midi.py --open IAC      # use the IAC Driver instead
+.venv/bin/python nodes/to_midi.py --channel 2
 ```
 
 

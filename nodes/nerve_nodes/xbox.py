@@ -61,7 +61,7 @@ def main() -> int:
                         help=f"override the target list (default: {', '.join(TARGETS)})")
     parser.add_argument("--rate", type=float, default=RATE, metavar="HZ",
                         help=f"frames per second (default {RATE:g}); raise it for a subscriber "
-                             "like midi_node.py, where poll jitter is audible")
+                             "like to_midi.py, where poll jitter is audible")
     args = parser.parse_args()
 
     # Pygame detects controllers (super super clutch)
