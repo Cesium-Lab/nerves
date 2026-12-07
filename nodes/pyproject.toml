@@ -14,7 +14,8 @@ audio = ["numpy", "sounddevice"]
 midi = ["python-rtmidi"]
 keys = ["pynput"]
 xbox = ["pygame"]
-all = ["nerve_nodes[audio,midi,keys,xbox]"]
+brains = ["pyserial"]
+all = ["nerve_nodes[audio,midi,keys,xbox,brains]"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

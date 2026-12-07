@@ -140,6 +140,7 @@ measurement, computed on the box the device is plugged into.
 | `midi.py` | any MIDI controller (Alesis V49) | `python-rtmidi` | `vel` `mod` `bend` `held` + `keys` |
 | `keys.py` | the computer keyboard, as a piano | `pynput` | `vel` `held` `octave` + `keys` |
 | `drums.py` | the Xbox pad, as a drum kit | `pygame` | `vel` `pedal` + `keys`, with `"kit":"gm"` |
+| `brains.py` | a brains board on USB serial (`brains/flight` playground) | `pyserial` | `icm_*` accel/gyro/temp, `adxl_*`, `mag_*`, parsed from its UART text |
 
 ```sh
 python -m nerve_nodes.demo                  # no hardware, proves the path
@@ -148,6 +149,7 @@ python -m nerve_nodes.audio --device scarlett
 python -m nerve_nodes.midi --port v49       # it enumerates as "V49 Out"
 python -m nerve_nodes.keys                  # ` arms and disarms it
 python -m nerve_nodes.drums                 # the pad's kit, for Monitor
+python -m nerve_nodes.brains --echo         # a brains board on USB serial
 ```
 
 They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
@@ -425,6 +427,28 @@ python -m nerve_nodes.to_midi --channel 2
 - `Publisher.send` stops at the first target that accepts, so pointing at loopback for
   MIDI means mr-ray gets nothing. Fanout in `bus.py` would feed the site and Logic together
 - Velocity is a fixed number per button. RT's travel could set the crash velocity instead
+
+# Ideas
+
+## Phone drums → Logic
+
+Tap the kit at cesiumlab.net/music/drums on the phone and have it play Drum Kit Designer in
+Logic on the Mac. Nothing does this yet. `/music/drums` plays only in its own browser,
+`/nerves/transmit/` sends the phone's tilt/stick/pads rather than drum hits, and `to_midi.py`
+reads only v1 Xbox frames on local UDP. Two pieces are missing:
+
+1. **`/music/drums` publishes its hits** (heart) with `BusPublisher`, the way `/music/piano`
+   does: v3 with `"kit":"gm"`, `keys` = the GM notes struck, plus a re-strike frame as in
+   `drums.py`.
+2. **A Mac node from the site's stream to MIDI** (here): subscribe to cesiumlab.net's
+   `/api/nerves/stream`, pick one `node`+`dev`, and turn newly appearing `keys` into
+   note-on/off on a virtual CoreMIDI port. It's like `to_midi.py` but reads v3, and should
+   reuse `kit.py`'s note map so Logic and the site agree on the kit.
+
+Latency is the catch: phone → Cloudflare → mr-ray → Cloudflare → Mac is roughly 50–150 ms,
+fine for sketching, late for tight playing. If the phone and Mac share Wi-Fi, a direct path
+(the page sending to a small WebSocket server on the Mac that writes MIDI) cuts out both
+internet hops.
 
 # Video
 - Showing both windows at the bottom 

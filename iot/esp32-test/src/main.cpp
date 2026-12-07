@@ -174,9 +174,9 @@ static void idle(uint32_t ms) {
 
 static void describe() {
   emit("\"desc\":{\"ch\":{"
-       "\"rssi\":{\"unit\":\"dBm\",\"lo\":-100,\"hi\":-30},"
-       "\"temp\":{\"unit\":\"C\",\"lo\":20,\"hi\":80},"
-       "\"heap\":{\"unit\":\"kB\",\"lo\":0,\"hi\":320},"
+       "\"rssi\":{\"unit\":\"dbm\",\"lo\":-100,\"hi\":-30},"
+       "\"temp\":{\"unit\":\"c\",\"lo\":20,\"hi\":80},"
+       "\"heap\":{\"unit\":\"kb\",\"lo\":0,\"hi\":320},"
        "\"up\":{\"unit\":\"s\",\"lo\":0,\"hi\":3600}},"
        "\"bits\":[\"boot\"]}");
 }
