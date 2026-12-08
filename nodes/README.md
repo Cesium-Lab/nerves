@@ -107,7 +107,7 @@ Two shapes share the version, told apart by which key is present:
 | `ch` | channel name → value. At most 16, names ≤ 12 ascii characters |
 | `bits` | a 16-bit field of on/off states, low bit first |
 | `keys` | active discrete items, ≤ 16 (MIDI note numbers). **`[]` when none are held; absent only if the device has no notes at all** — so one frame tells a consumer whether this is a keyboard, with no descriptor needed |
-| `desc` | the channels' units and ranges, and names for the bits. `"kit":"gm"` in it says `keys` are GM drums, struck rather than held |
+| `desc` | the channels' units and ranges, and names for the bits. `"kit":"gm"` in it says `keys` are GM drums, struck rather than held. `"btns":["on","off",…]` names the values of a `btn` channel: `btn` = i is `btns[i-1]`, 0 is none (≤ 64 names, ≤ 16 characters each) |
 
 The descriptor **repeats every two seconds** instead of being sent once at
 startup, so a page opened at any moment catches up rather than waiting for a

@@ -86,16 +86,18 @@ static uint32_t sentCount = 0;
 static int sentBits = -1;
 static uint8_t sentBtn = 0;
 
+// `btns` names each btn value, so a consumer (heart's matrix service) acts on "on" or
+// "brightnessup" without knowing this numbering.
 static void describe() {
-  char desc[320];
+  static char desc[1200];
   snprintf(desc, sizeof desc,
            "\"desc\":{\"ch\":{"
            "\"addr\":{\"unit\":\"\",\"lo\":0,\"hi\":65535},"
            "\"cmd\":{\"unit\":\"\",\"lo\":0,\"hi\":255},"
            "\"btn\":{\"unit\":\"\",\"lo\":0,\"hi\":%u},"
            "\"count\":{\"unit\":\"\",\"lo\":0,\"hi\":100}},"
-           "\"bits\":[\"held\",\"repeat\"]}",
-           IR_BUTTONS);
+           "\"bits\":[\"held\",\"repeat\"],\"btns\":%s}",
+           IR_BUTTONS, IR_BTNS_JSON);
   bus::emit(desc);
 }
 

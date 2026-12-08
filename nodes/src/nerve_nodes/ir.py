@@ -12,8 +12,9 @@ goes up by one per new press. `count` is the edge: a consumer that sees it chang
 press happened even if it missed every frame where `held` was on.
 
 Buttons get names from a keymap in remotes/ (rm-y138.json, the Sony VCR remote, by default).
-Names never cross the bus -- it carries numbers -- so `btn` is the button's 1-based position
-in the keymap's list, 0 for a code it doesn't know. Every press is printed with its name.
+`btn` is the button's 1-based position in the keymap's list, 0 for a code it doesn't know, and
+the descriptor carries the list itself as `btns`, so a consumer reads names off the bus rather
+than knowing this numbering. Every press is printed with its name.
 
     pip install -e 'nodes[ir]'
     python -m nerve_nodes.ir                        # publish, first USB serial port found
@@ -230,6 +231,7 @@ def main() -> int:
         n.channel("addr", 0, 0xFFFF).channel("cmd", 0, 0xFF)
         n.channel("btn", 0, len(keymap.buttons)).channel("count", 0, 100)
         n.bits("held", "repeat")
+        n.buttons(keymap.buttons)  # so a consumer acts on "on" or "vol_up", not on btn numbers
     print(f"{port} @ {args.baud} -> {f'{n.node}/{n.dev}' if n else 'terminal only'}", file=sys.stderr)
 
     remote = Remote()

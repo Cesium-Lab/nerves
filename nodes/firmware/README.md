@@ -65,9 +65,11 @@ wrong password.
 - **What it publishes:** `esp32/ir`, the same channels and bits as `ir.py` (`addr`, `cmd`,
   `btn`, `count`; `held`, `repeat`), at the same rates: on change up to 60 Hz, with a 5 Hz
   keepalive.
-- **`btn` numbers:** from the keymap named by `custom_ir_remote` (default `rm-y138`).
-  `scripts/ir_keymap.py` bakes it into a header at build time, so the numbers match
-  `ir.py`'s. **Re-flash after `python -m nerve_nodes.ir --learn` changes a keymap.**
+- **`btn` numbers and names:** from the keymap named by `custom_ir_remote`, currently
+  `led`, the LED light's remote. `scripts/ir_keymap.py` bakes it into a header at build
+  time. The descriptor carries the names as `btns`, matching `ir.py --remote led`. heart's
+  matrix service reads those names off the bus to react to the remote. **Re-flash after
+  `python -m nerve_nodes.ir --learn` changes a keymap.**
 - **Serial stays on:** the board still prints its `IR …` lines, so `--learn` and
   `--no-send` work with this build too. Running `ir.py` (without `--no-send`) at the same
   time publishes a second tile, under the laptop's name.

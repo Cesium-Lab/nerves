@@ -42,6 +42,8 @@ DESC_EVERY_S = 2.0
 MAX_CH = 16  # heart's validate() caps a browser-published frame at the same number
 MAX_KEYS = 16
 NAME_MAX = 12
+MAX_BTNS = 64  # a remote's worth; the descriptor stays well under heart's 2048-byte buffer
+BTN_NAME_MAX = 16
 SERVER_HOSTS = ("mr-ray",)  # where the nerves service itself runs
 
 
@@ -94,6 +96,7 @@ class Node:
         self.chans: dict[str, dict] = {}
         self.bit_names: list[str] = []
         self.kit_map: str | None = None
+        self.btn_names: list[str] = []
         self.seq = 0
         self.desc_every = desc_every
         self._next_desc = 0.0
@@ -126,10 +129,27 @@ class Node:
         self.seq += 1  # every datagram, so a gap in seq is a dropped datagram
         self.pub.send_raw((json.dumps(body, separators=(",", ":")) + "\n").encode())
 
+    def buttons(self, names: list[str]) -> Node:
+        """Name the values of a `btn` channel: `btn` = i means names[i - 1], 0 means none.
+
+        Sent in the descriptor as `btns`, so a consumer can act on "vol_up" without knowing
+        this node's numbering or reading its keymap. Names are values, not keys, so they get
+        a looser limit than channel names.
+        """
+        if len(names) > MAX_BTNS:
+            raise ValueError(f"at most {MAX_BTNS} button names")
+        for name in names:
+            if not name.isascii() or not 1 <= len(name) <= BTN_NAME_MAX:
+                raise ValueError(f"button {name!r}: 1-{BTN_NAME_MAX} ascii characters")
+        self.btn_names = list(names)
+        return self
+
     def describe(self) -> None:
         desc: dict = {"ch": self.chans, "bits": self.bit_names}
         if self.kit_map:
             desc["kit"] = self.kit_map
+        if self.btn_names:
+            desc["btns"] = self.btn_names
         self._emit({"desc": desc})
         self._next_desc = time.monotonic() + self.desc_every
 

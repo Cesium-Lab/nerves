@@ -2,8 +2,8 @@
 
 The keymaps live with ir.py (nodes/src/nerve_nodes/remotes/<name>.json) and `--learn` fills them
 in, so they are the one source of truth. This turns the one named by `custom_ir_remote` in the
-env (default rm-y138, ir.py's default too) into $BUILD_DIR/generated/ir_keymap.h, so the board
-publishes the same `btn` number ir.py would. Re-flash after a --learn changes the keymap.
+env into $BUILD_DIR/generated/ir_keymap.h, so the board publishes the same `btn` numbers and
+`btns` names ir.py would with `--remote <name>`. Re-flash after a --learn changes the keymap.
 
 The header is rewritten only when its contents change, so an unchanged keymap doesn't force a
 rebuild.
@@ -46,6 +46,8 @@ def header(keymap: dict) -> str:
             "",
             f"#define IR_REMOTE {c_string(NAME)}",
             f"static const uint8_t IR_BUTTONS = {len(buttons)};  // btn runs 1..IR_BUTTONS, 0 = unmapped",
+            "// The names, as the JSON array the descriptor carries as `btns` (nodes/README.md).",
+            f"#define IR_BTNS_JSON {c_string(json.dumps(buttons, separators=(',', ':')))}",
             "",
             "struct IrKey {",
             "  const char* proto;  // as IRremote's getProtocolString names it",

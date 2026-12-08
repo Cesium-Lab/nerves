@@ -161,7 +161,8 @@ void begin(const char* node, const char* dev) {
 }
 
 void emit(const char* body) {
-  char frame[512];
+  // Room for a descriptor naming a full remote's buttons; heart's receive buffer is 2048.
+  static char frame[1536];
   int n = snprintf(frame, sizeof frame, "{\"v\":3,\"node\":\"%s\",\"dev\":\"%s\",\"seq\":%lu,\"t\":%.3f,%s}\n", node_,
                    dev_, (unsigned long)seq, unixNow(), body);
   if (n <= 0 || n >= (int)sizeof frame) return;  // too big for a frame: drop it, don't truncate
