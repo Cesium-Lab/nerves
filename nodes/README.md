@@ -23,6 +23,8 @@ Run an adapter as a module, with the venv active: `python -m nerve_nodes.demo`.
   dependency, no pygame.
 - `kit.py` — the drum kit the pad plays, shared by `to_midi.py` and `drums.py`
   so Logic and heart agree on which button is the snare.
+- `relay.py` — forwards bus datagrams from a phone hotspot to mr-ray, unchanged, for an
+  ESP32 on the hotspot (`python -m nerve_nodes.relay`; `firmware/README.md`, "Wi-Fi").
 
 ```sh
 python -m nerve_nodes.xbox
@@ -175,7 +177,9 @@ than guessing.
 `ir.py` reads a TSOP38238 (a 38 kHz IR receiver) through an ESP32 running
 `firmware/src/targets/ir`, which decodes each code with IRremote and prints
 `IR Sony 0x0001 0x15 0` (protocol, address, command, repeat) over USB serial. Like
-`brains.py`, the board has no Wi-Fi code; the box it is plugged into publishes.
+`brains.py`, the box it is plugged into publishes. Flashed as `esp32-ir_lan` instead, the
+board also publishes the same frame itself over the home Wi-Fi, as `esp32/ir`, so it only
+needs power. See `firmware/README.md`, "Wi-Fi".
 
 **Pinout.** Hold the TSOP38238 with the dome facing you and the legs down:
 
@@ -216,6 +220,7 @@ than guessing.
 
 ```sh
 cd nodes/firmware && pio run -e esp32-ir -t upload   # flash the board once
+# or: pio run -e esp32-ir_lan -t upload   # also publishes over Wi-Fi, no computer needed
 python -m nerve_nodes.ir --no-send             # print presses in the terminal, nothing on the bus
 python -m nerve_nodes.ir                       # publish to the bus
 ```

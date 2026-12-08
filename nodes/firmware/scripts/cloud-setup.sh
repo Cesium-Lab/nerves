@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# One-shot setup for env:cloud, run on mr-ray:  ./cloud-setup.sh   (add --flash to also upload)
+# One-shot setup for env:esp32-test_cloud, run on mr-ray from nodes/firmware:
+#   ./scripts/cloud-setup.sh   (add --flash to also upload)
 #
-#  1. gives this board a device token in src/secrets.h (keeps an existing one)
+#  1. gives this board a device token in include/secrets.h (keeps an existing one)
 #  2. puts its hash in /etc/cesium/nerves.env as NERVES_DEVICE_TOKENS=esp32:<hash>   (sudo)
 #  3. restarts nerves so it loads the hash and the token-aware publish.py              (sudo)
 #  4. checks cesiumlab.net accepts the token: 101 = good, 401 = rejected
@@ -9,13 +10,13 @@
 #
 # Safe to rerun: the token is reused and the esp32 entry is replaced, not duplicated.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."  # nodes/firmware
 
-SECRETS=src/secrets.h
+SECRETS=include/secrets.h
 ENVFILE=/etc/cesium/nerves.env
 NAME=esp32
 
-[ -f "$SECRETS" ] || { echo "no $SECRETS: cp src/secrets.example.h $SECRETS and fill in Wi-Fi first"; exit 1; }
+[ -f "$SECRETS" ] || { echo "no $SECRETS: cp include/secrets.example.h $SECRETS and fill in Wi-Fi first"; exit 1; }
 
 # 1. token
 tok=$(sed -n 's/^#define BUS_TOKEN "\(.*\)"/\1/p' "$SECRETS")
@@ -58,8 +59,8 @@ esac
 
 # 5. flash
 if [ "${1:-}" = "--flash" ]; then
-  sg dialout -c "pio run -e cloud -t upload && pio device monitor -e cloud"
+  sg dialout -c "pio run -e esp32-test_cloud -t upload && pio device monitor -e esp32-test_cloud"
 else
   echo
-  echo "Ready. To flash:  ./cloud-setup.sh --flash"
+  echo "Ready. To flash:  ./scripts/cloud-setup.sh --flash"
 fi

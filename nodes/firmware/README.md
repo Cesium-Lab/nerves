@@ -7,12 +7,17 @@ like `brains/flight`:
 - **`src/core/`:** code shared by more than one target. Only add code here once two
   targets need it.
 - **`resources/`:** non-code material.
+- **`include/secrets.h`:** Wi-Fi credentials for the ESP32 Wi-Fi envs. It's gitignored;
+  copy it from `include/secrets.example.h`.
+- **`scripts/`:** `ir_keymap.py` (a build step) and `cloud-setup.sh`.
 - **Envs:** each is named `<board>-<target>` and picks its folders with
-  `build_src_filter` in `platformio.ini`.
+  `build_src_filter` in `platformio.ini`. A suffix names a variant, such as the route a
+  Wi-Fi build sends over (`_lan`, `_cloud`).
 
 ```sh
 cd nodes/firmware
-pio run -e esp32-ir -t upload                  # IR receiver on the ESP32
+pio run -e esp32-ir -t upload                  # IR receiver on the ESP32, USB serial only
+pio run -e esp32-ir_lan -t upload              # the same, also publishing over home Wi-Fi
 pio run -e uno-matrix_test -t upload           # matrix test on the ATmega328P board
 pio device monitor -e uno-matrix_test          # its serial menu
 pio run -e uno-matrix -t upload                # the UART display, for /nerves/matrix/
@@ -21,6 +26,9 @@ pio run -e uno-matrix -t upload                # the UART display, for /nerves/m
 | Env | Board | Target | What it does |
 | --- | --- | --- | --- |
 | `esp32-ir` | ESP32 dev board (CP2102, `/dev/cu.usbserial-0001`) | `targets/ir` | Decodes a TSOP38238 on GPIO15 and prints `IR <proto> <addr> <cmd> <repeat>` for `python -m nerve_nodes.ir`. Wiring is in `../README.md`, under `ir.py`. |
+| `esp32-ir_lan` | ESP32 dev board | `targets/ir` + `core/bus` | The same serial lines, plus the remote's state straight to mr-ray over Wi-Fi as `esp32/ir`: no computer has to run `ir.py`. See "Wi-Fi" below. |
+| `esp32-test` | ESP32 dev board | `targets/test` + `core/bus` | The smallest Wi-Fi node: its own RSSI, temperature, heap, uptime and BOOT button at 10 Hz, as `esp32/relay`, through a laptop relay. |
+| `esp32-test_lan` / `esp32-test_cloud` | ESP32 dev board | same | The same over the other routes, as `esp32/lan` and `esp32/cloud`. |
 | `uno-matrix_test` | ATmega328P board (FTDI, `/dev/cu.usbserial-DB00JMBK`) | `targets/matrix_test` + `core/matrix` | Exercises the 8×8 LED matrix. See below. |
 | `uno-matrix` | ATmega328P board | `targets/matrix` + `core/matrix` | Shows frames sent over UART and answers `ok`. Driven from cesiumlab.net/nerves/matrix/ (see below). |
 
@@ -31,6 +39,42 @@ use `board = uno`. Uploading replaces the chip's sketch. To put the original bac
 avrdude -c arduino -p m328p -P /dev/cu.usbserial-DB00JMBK -b 115200 \
   -U flash:w:resources/328p-dump/flash.hex:i
 ```
+
+## Wi-Fi: `core/bus`
+
+Any ESP32 target can publish v3 frames (`../README.md`, "the v3 frame") itself. `core/bus`
+joins Wi-Fi, waits for NTP so `t` is unix time, and sends over one of three routes, picked
+by the env's flags:
+
+| Route | Flag | Path | Needs |
+| --- | --- | --- | --- |
+| `lan` | `BUS_HOST` | UDP straight to mr-ray (`192.168.0.13:42810`) | The board on the home Wi-Fi |
+| `relay` | none | UDP to `python -m nerve_nodes.relay` on a laptop on the same hotspot. It forwards over Tailscale. | `RELAY_HOST` in `secrets.h`. The laptop must be on the hotspot and on Tailscale at once. |
+| `cloud` | `CLOUD` | TLS WebSocket to `cesiumlab.net/api/nerves/publish` with a device token | `BUS_TOKEN` from `scripts/cloud-setup.sh` (run on mr-ray), plus heart's device-token publish code, which is so far only on heart's `iot-esp32` branch |
+
+The relay exists because the bus port accepts only LAN and Tailscale traffic, and a phone
+hotspot is neither. If the hotspot doesn't carry mDNS between clients, put the laptop's
+hotspot IP in `RELAY_HOST` instead (iPhone hotspots hand out `172.20.10.x`).
+
+Wi-Fi credentials are in `include/secrets.h`, shared by every Wi-Fi env. A `_lan` build
+needs the home network there. If the board can't join, the serial monitor lists every
+network it can see, so a missing SSID (5 GHz only, phone asleep) is distinguishable from a
+wrong password.
+
+**The IR board over Wi-Fi (`esp32-ir_lan`):**
+- **What it publishes:** `esp32/ir`, the same channels and bits as `ir.py` (`addr`, `cmd`,
+  `btn`, `count`; `held`, `repeat`), at the same rates: on change up to 60 Hz, with a 5 Hz
+  keepalive.
+- **`btn` numbers:** from the keymap named by `custom_ir_remote` (default `rm-y138`).
+  `scripts/ir_keymap.py` bakes it into a header at build time, so the numbers match
+  `ir.py`'s. **Re-flash after `python -m nerve_nodes.ir --learn` changes a keymap.**
+- **Serial stays on:** the board still prints its `IR …` lines, so `--learn` and
+  `--no-send` work with this build too. Running `ir.py` (without `--no-send`) at the same
+  time publishes a second tile, under the laptop's name.
+
+To check it without the site, run `nc -ul 42810` on mr-ray (stop the nerves service first,
+since only one program can bind the port), or watch for the `esp32` tiles on
+cesiumlab.net/nerves/devices/.
 
 ## `core/matrix`: the LED matrix driver
 

@@ -5,9 +5,11 @@ LAN and Tailscale. Run this on a laptop that is on the same hotspot *and* on Tai
 receives on 42810 and re-sends each datagram through bus.Publisher, so it gets the same target
 rotation as every other node.
 
+For the firmware's relay route (env esp32-test, nodes/firmware/src/core/bus.h).
+
     pip install -e nodes            # once, from the repo root
-    python3 iot/esp32-test/relay.py
-    python3 iot/esp32-test/relay.py --to 127.0.0.1:42811   # e.g. to watch with nc instead
+    python -m nerve_nodes.relay
+    python -m nerve_nodes.relay --to 127.0.0.1:42811   # e.g. to watch with nc instead
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ import argparse
 import socket
 import sys
 
-from nerve_nodes.bus import DESTS, PORT, Publisher
+from .bus import DESTS, PORT, Publisher
 
 
 def target(text: str) -> tuple[str, int]:
