@@ -141,7 +141,7 @@ measurement, computed on the box the device is plugged into.
 | `keys.py` | the computer keyboard, as a piano | `pynput` | `vel` `held` `octave` + `keys` |
 | `drums.py` | the Xbox pad, as a drum kit | `pygame` | `vel` `pedal` + `keys`, with `"kit":"gm"` |
 | `brains.py` | a brains board on USB serial (`brains/flight` playground) | `pyserial` | `icm_*` accel/gyro/temp, `adxl_*`, `mag_*`, parsed from its UART text |
-| `ir.py` | a TSOP38238 IR receiver on an ESP32 (`firmware/ir`), any TV remote | `pyserial` | `addr` `cmd` `btn` `count` + bits `held` `repeat` |
+| `ir.py` | a TSOP38238 IR receiver on an ESP32 (`firmware`, env `esp32-ir`), any TV remote | `pyserial` | `addr` `cmd` `btn` `count` + bits `held` `repeat` |
 
 ```sh
 python -m nerve_nodes.demo                  # no hardware, proves the path
@@ -172,9 +172,9 @@ than guessing.
 ### `ir.py`: a TV remote through a TSOP38238
 
 `ir.py` reads a TSOP38238 (a 38 kHz IR receiver) through an ESP32 running
-`firmware/ir`, which decodes each code with IRremote and prints `IR Sony 0x0001 0x15 0`
-(protocol, address, command, repeat) over USB serial. Like `brains.py`, the board has no
-Wi-Fi code; the box it is plugged into publishes.
+`firmware/src/targets/ir`, which decodes each code with IRremote and prints
+`IR Sony 0x0001 0x15 0` (protocol, address, command, repeat) over USB serial. Like
+`brains.py`, the board has no Wi-Fi code; the box it is plugged into publishes.
 
 **Pinout.** Hold the TSOP38238 with the dome facing you and the legs down:
 
@@ -209,12 +209,12 @@ Wi-Fi code; the box it is plugged into publishes.
   VS to GND to filter supply noise. It works without them off a dev board's 3.3V. Add them
   if you see codes from nowhere or misreads while the Wi-Fi radio is busy.
 - OUT is **active low**: high at idle, pulsing low during a burst.
-- `-D IR_PIN=` in `firmware/ir/platformio.ini` moves the data pin.
+- `-D IR_PIN=` in `firmware/platformio.ini` (env `esp32-ir`) moves the data pin.
 
 **Run it.**
 
 ```sh
-cd nodes/firmware/ir && pio run -t upload      # flash the board once
+cd nodes/firmware && pio run -e esp32-ir -t upload   # flash the board once
 python -m nerve_nodes.ir --no-send             # print presses in the terminal, nothing on the bus
 python -m nerve_nodes.ir                       # publish to the bus
 ```
@@ -511,6 +511,11 @@ python -m nerve_nodes.to_midi --channel 2
 - Velocity is a fixed number per button. RT's travel could set the crash velocity instead
 
 # Ideas
+
+## LED matrix
+
+An audio meter, IR remote feedback, Game of Life and a falling-blocks game on the
+8×8 matrix from the ATmega328P board: `firmware/resources/matrix-ideas.md`.
 
 ## Phone drums → Logic
 

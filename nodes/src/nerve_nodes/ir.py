@@ -1,7 +1,7 @@
 """Node: a TSOP38238 IR receiver on an ESP32, over USB serial -> v3 frames on the bus.
 
-Point any TV remote at it. The board (nodes/firmware/ir) decodes each burst with IRremote and
-prints one line per code; this reads those lines and publishes the remote's state:
+Point any TV remote at it. The board (nodes/firmware, env esp32-ir) decodes each burst with
+IRremote and prints one line per code; this reads those lines and publishes the remote's state:
 
     IR NEC 0x0004 0x08 0        protocol, address, command, repeat
 
@@ -39,7 +39,7 @@ import serial
 from .brains import find_port, target
 from .node import Node
 
-BAUD = 115200  # nodes/firmware/ir/platformio.ini: monitor_speed
+BAUD = 115200  # nodes/firmware/platformio.ini: monitor_speed
 HOLD_S = 0.2  # past NEC's ~110 ms repeat period, so a held button never flickers off
 MAX_HZ = 60.0  # ceiling on change-driven sends
 KEEPALIVE_HZ = 5.0
