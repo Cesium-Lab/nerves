@@ -16,7 +16,8 @@ keys = ["pynput"]
 xbox = ["pygame"]
 brains = ["pyserial"]
 ir = ["pyserial"]
-all = ["nerve_nodes[audio,midi,keys,xbox,brains,ir]"]
+matrix = ["pyserial"]
+all = ["nerve_nodes[audio,midi,keys,xbox,brains,ir,matrix]"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

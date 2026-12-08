@@ -6,8 +6,8 @@
 // and what it should look like. Keys, each followed by Enter or not, depending on the monitor:
 //   n  next phase            p  pause / resume
 //   r  flip row polarity     c  flip column polarity
-//   m  measure: hold one LED steady for a meter across its 42 ohm resistor (I = V / 42)
-//   +  measure the next LED  (any other key leaves measure mode)
+//   m  measure: hold one LED steady for a meter across its 83 ohm resistor (I = V / 83)
+//   +  measure the next LED  >  the same column one row down  (any other key leaves)
 //
 // If phase 1 lights everything *except* one LED, a polarity is backwards: press r, then c.
 
@@ -95,18 +95,21 @@ static void measure() {
   matrix::hold(r, c);
   Serial.print(F("measure: row "));
   Serial.print(r);
+  Serial.print(F(" (pin "));
+  Serial.print(matrix::ROWS[r]);
+  Serial.print(F(")"));
   Serial.print(F(" column "));
   Serial.print(c);
   Serial.print(F(" (pin "));
   Serial.print(matrix::COLS[c]);
-  Serial.println(F(") held on; meter across its resistor, I = V / 42. + next, any key exits"));
+  Serial.println(F(") held on; meter across its resistor, I = V / 83. + next LED, > next row, other keys exit"));
 }
 
 static void key(char k) {
   if (k == '\r' || k == '\n') return;
   if (measuring) {
-    if (k == '+') {
-      measureLed = (measureLed + 1) % (SIZE * SIZE);
+    if (k == '+' || k == '>') {
+      measureLed = (measureLed + (k == '+' ? 1 : SIZE)) % (SIZE * SIZE);
       measure();
       return;
     }

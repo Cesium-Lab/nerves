@@ -17,16 +17,18 @@ All four ideas use the same two pieces, so none of them needs its own firmware.
   Each mode is a small class with `tick(now, bus) -> 8 row bytes` and
   `button(name)`. It sends frames at 30–60 Hz; the serial link can carry about 1000/s.
 - **Current: never light a whole row at once.**
-  - **Hardware:** 42 Ω resistors on the columns and a transistor on each row's high
+  - **Hardware:** 83 Ω resistors on the columns and a transistor on each row's high
     side, so the rows can supply plenty of current. Each LED's current still flows back
     into an ATmega column pin.
-  - **Estimate:** about 35–40 mA per LED on 5 V with red LEDs, once the pin's own
-    resistance is counted. The per-pin absolute maximum is 40 mA.
+  - **Estimate:** about 26 mA per LED on 5 V with red LEDs: (5 − 2.0 − 0.2) / (83 + ~25 Ω
+    of pin resistance). That's under the pin's 40 mA absolute maximum, though above the
+    recommended 20 mA. Blue or white LEDs (about 3 V) come to roughly 17 mA.
   - **The group limit:** pins 6–13 (PD6, PD7, PB0–PB5) share one 100 mA group, so a
-    full row of 8 is about 280 mA.
-  - **Plan:** scan 8 rows × 3 sub-slots of at most 3 LEDs (24 slots at 2–3 kHz).
+    full row of 8 is about 210 mA. Three at once is about 78 mA.
+  - **Plan:** scan 8 rows × 3 sub-slots of at most 3 LEDs (24 slots at 2–3 kHz). If the
+    measured current is under 25 mA, 4 at once fits (2 sub-slots, brighter).
   - **Settle it with a measurement:** run the original sketch (one LED at a time) and
-    measure across one 42 Ω resistor. The per-LED current is V / 42, and the LEDs lit at
+    measure across one 83 Ω resistor. The per-LED current is V / 83, and the LEDs lit at
     once can be at most 100 mA divided by that. Check VCC too.
   - **Polarity:** the original sketch turns a row on with HIGH. If one LED lights at a
     time, that's right. If everything but one lights, invert the row logic in firmware.

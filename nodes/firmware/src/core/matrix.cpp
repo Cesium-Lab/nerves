@@ -15,6 +15,7 @@ constexpr uint8_t SLOTS = SIZE * SLICES;
 volatile bool rowHigh = true;
 volatile bool colLow = true;
 volatile bool scanning = false;
+volatile bool dark = false;  // brightness 0: scan, but light nothing
 
 void row(uint8_t r, bool on) { digitalWrite(ROWS[r], on == rowHigh ? HIGH : LOW); }
 void col(uint8_t c, bool on) { digitalWrite(COLS[c], on == colLow ? LOW : HIGH); }
@@ -46,9 +47,16 @@ ISR(TIMER2_COMPA_vect) {
       any = true;
     }
   }
-  if (any) row(r, true);
+  if (any && !dark) row(r, true);
   lastRow = r;
   slot = (slot + 1) % SLOTS;
+}
+
+// Brightness: compare B fires partway through the slot and switches the columns off, so
+// each LED is lit for that fraction of its slot. Disabled at full brightness.
+ISR(TIMER2_COMPB_vect) {
+  if (!scanning) return;
+  for (uint8_t c = 0; c < SIZE; c++) col(c, false);
 }
 
 void begin() {
@@ -65,6 +73,21 @@ void begin() {
   OCR2A = 103;
   TIMSK2 = _BV(OCIE2A);
   scanning = true;
+  interrupts();
+}
+
+void setBrightness(uint8_t level) {
+  noInterrupts();
+  dark = level == 0;
+  if (level == 255) {
+    TIMSK2 &= ~_BV(OCIE2B);
+  } else {
+    // Squared, so equal steps of `level` look like equal steps of brightness; the eye
+    // reads light logarithmically and a linear on-time bunches all the change at the bottom.
+    uint16_t on = (uint16_t)level * level / 255;
+    OCR2B = 1 + (uint8_t)(on * (OCR2A - 1) / 255);
+    TIMSK2 |= _BV(OCIE2B);
+  }
   interrupts();
 }
 

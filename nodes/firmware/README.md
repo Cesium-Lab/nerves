@@ -33,7 +33,7 @@ avrdude -c arduino -p m328p -P /dev/cu.usbserial-DB00JMBK -b 115200 \
 ## `core/matrix`: the LED matrix driver
 
 - **Pins:** rows on 2–5 and A0–A3, each through a high-side transistor. Columns on
-  6–13, through 42 Ω resistors.
+  6–13, through 83 Ω resistors.
 - **Scanning:** Timer2 scans the frame at 2.4 kHz, in 24 slots, so the whole matrix
   redraws 100 times a second. Timer0 stays free for `millis()` and `delay()`.
 - **Current limit:** at most `MAX_LIT` = 3 LEDs are lit at any instant. Every lit LED's
@@ -63,8 +63,59 @@ Keys in the monitor:
 | `n` | next phase |
 | `p` | pause or resume |
 | `r` / `c` | flip row / column polarity |
-| `m` | hold one LED steady, to measure across its resistor (I = V / 42) |
+| `m` | hold one LED steady, to measure across its resistor (I = V / 83) |
 | `+` | while measuring, move to the next LED |
+| `>` | while measuring, move to the same column one row down |
 
 If phase 1 lights everything **except** one LED, a polarity is backwards: press `r`, and
 if that doesn't fix it, `c`. Then tell the matrix firmware which way round it is.
+
+## Troubleshooting: dead rows (A1 and A2)
+
+The rows on **A1 and A2** don't light. In the firmware's numbering they're row 2 (A1,
+pin 15) and row 1 (A2, pin 16): rows count from 0 at the top as the old sketch drew them,
+which may not match which way up the matrix is mounted.
+
+**Suspect a bridge before a bad joint.** A1 and A2 are neighbours on the chip: PC1 and
+PC2, QFN pins 24 and 25, 0.5 mm apart. Two dead rows next to each other is what a solder
+bridge between them looks like. When the scanner turns one of those rows on, the other is
+being driven off, so the two pins fight and neither transistor gets enough drive. A cold
+joint usually kills only one row.
+
+Work through these in order. Each step narrows down where the signal stops.
+
+1. **Look.** Under a loupe or a phone camera's zoom, check pins 24 and 25 on the chip's
+   edge (counting counter-clockwise from the dot at pin 1), and the traces and joints
+   from there to the two row transistors. Look for a bridge between the pads, or a joint
+   that's dull, balled up or not wetting the pad.
+2. **Continuity, board unpowered.**
+   - **A1 to A2:** a beep means a bridge. Fix that first; it explains both rows.
+   - **Each pin to its transistor:** chip pad to the transistor's base or gate,
+     through its base resistor if there is one. No reading means an open joint or trace.
+   - **Each pin to GND and to VCC:** a short here holds the row off whatever the code
+     does.
+3. **Drive the pin and measure, board powered.** In the test's serial monitor, press `m`
+   to hold one LED on, then `>` to step down to row 1 (A2) or row 2 (A1). The monitor
+   prints the row's pin. Measure from GND to:
+   - **The chip side (pin or base resistor):** it should read the "on" level: about 5 V
+     with rows on HIGH, the default. 0 V or a middling 2–3 V means the pin isn't getting
+     out, or it's fighting a bridge.
+   - **The transistor's output (the row line to the LEDs):** it should be near VCC
+     while that row is on. A good drive on the base but a dead output means the
+     transistor itself, or its own joints, is the problem.
+   - **For comparison:** do the same on a working row, say row 0 (pin 17).
+4. **Reflow.**
+   - **Flux:** add flux before touching anything. QFN pads don't reflow cleanly without
+     it.
+   - **Clear the bridge:** drag a clean tip along the pin edge, or lift the bridge with
+     solder wick.
+   - **Cold joints on the transistor or resistor:** reheat each until it flows.
+   - **Last resort for the chip's pads:** hot air. Then repeat step 2 to make sure no new
+     bridge appeared.
+5. **Check the software isn't the problem.** The test drives all eight rows the same way,
+   and `rows` (phase 2) lights each one in turn. If the other six light, the code and pin
+   map are fine for A1 and A2 too. A polarity flip (`r`) wouldn't affect just two rows.
+
+When both rows come back, run the whole test: `walk` (every LED), then `all` (even
+brightness) and `checker`, which catches any new short between neighbouring rows or
+columns.
