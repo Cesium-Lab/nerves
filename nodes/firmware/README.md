@@ -15,12 +15,14 @@ cd nodes/firmware
 pio run -e esp32-ir -t upload                  # IR receiver on the ESP32
 pio run -e uno-matrix_test -t upload           # matrix test on the ATmega328P board
 pio device monitor -e uno-matrix_test          # its serial menu
+pio run -e uno-matrix -t upload                # the UART display, for /nerves/matrix/
 ```
 
 | Env | Board | Target | What it does |
 | --- | --- | --- | --- |
 | `esp32-ir` | ESP32 dev board (CP2102, `/dev/cu.usbserial-0001`) | `targets/ir` | Decodes a TSOP38238 on GPIO15 and prints `IR <proto> <addr> <cmd> <repeat>` for `python -m nerve_nodes.ir`. Wiring is in `../README.md`, under `ir.py`. |
 | `uno-matrix_test` | ATmega328P board (FTDI, `/dev/cu.usbserial-DB00JMBK`) | `targets/matrix_test` + `core/matrix` | Exercises the 8×8 LED matrix. See below. |
+| `uno-matrix` | ATmega328P board | `targets/matrix` + `core/matrix` | Shows frames sent over UART and answers `ok`. Driven from cesiumlab.net/nerves/matrix/ (see below). |
 
 The ATmega board runs Optiboot 6.2 at 115200 baud, the Uno's bootloader, so its envs
 use `board = uno`. Uploading replaces the chip's sketch. To put the original back:
@@ -69,6 +71,40 @@ Keys in the monitor:
 
 If phase 1 lights everything **except** one LED, a polarity is backwards: press `r`, and
 if that doesn't fix it, `c`. Then tell the matrix firmware which way round it is.
+
+## `matrix`: the UART display
+
+The board shows whatever frame arrives on its serial port. It has no ideas of its own:
+whoever sends the frames owns the picture.
+
+```text
+A5 5A  r0 r1 r2 r3 r4 r5 r6 r7  bright  check     115200 baud, 12 bytes
+```
+
+- **`r0`–`r7`:** one byte per row, top first. Bit c lights column c, counting from the
+  left.
+- **`bright`:** 0 (off) to 255 (full). It's scaled for the eye, so 128 looks about half
+  as bright.
+- **`check`:** the XOR of the 9 bytes `r0` to `bright`.
+- **Replies:** each good frame gets `ok\n` back. A bad check is dropped silently, and the
+  board waits for the next `A5 5A`.
+- **Holding the picture:** the last good frame stays up until another arrives.
+- **Boot:** opening the port resets the board. It draws the outer ring for 0.5 s (any dead
+  row shows as a gap) and then goes blank.
+
+Two things send these frames:
+
+- **By hand, on whatever box it's plugged into:** `python -m nerve_nodes.matrix --fill`,
+  `--clear`, or `--rows ff 81 81 81 81 81 81 ff --bright 64`. Install with
+  `pip install -e 'nodes[matrix]'`.
+- **From the web:** plug the board into mr-ray, and the `matrix` service in heart
+  (`backend/services/matrix/`) drives it from
+  [cesiumlab.net/nerves/matrix/](https://cesiumlab.net/nerves/matrix/). That page is
+  login-only: click or drag to paint, with clear, fill, invert and brightness. The service
+  also puts the picture on the bus as device `matrix`.
+
+Only one program can hold the serial port at a time. Stop the service
+(`sudo systemctl stop matrix`) before using `nerve_nodes.matrix` on mr-ray.
 
 ## Troubleshooting: dead rows (A1 and A2)
 

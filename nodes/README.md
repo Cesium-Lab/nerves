@@ -142,6 +142,7 @@ measurement, computed on the box the device is plugged into.
 | `drums.py` | the Xbox pad, as a drum kit | `pygame` | `vel` `pedal` + `keys`, with `"kit":"gm"` |
 | `brains.py` | a brains board on USB serial (`brains/flight` playground) | `pyserial` | `icm_*` accel/gyro/temp, `adxl_*`, `mag_*`, parsed from its UART text |
 | `ir.py` | a TSOP38238 IR receiver on an ESP32 (`firmware`, env `esp32-ir`), any TV remote | `pyserial` | `addr` `cmd` `btn` `count` + bits `held` `repeat` |
+| `matrix.py` | the 8×8 LED matrix on the ATmega328P (`firmware`, env `uno-matrix`) | `pyserial` | nothing: it **writes** frames to the board (`--fill`, `--rows …`). The web page is heart's `/nerves/matrix/` |
 
 ```sh
 python -m nerve_nodes.demo                  # no hardware, proves the path
