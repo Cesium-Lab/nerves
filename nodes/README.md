@@ -141,6 +141,7 @@ measurement, computed on the box the device is plugged into.
 | `keys.py` | the computer keyboard, as a piano | `pynput` | `vel` `held` `octave` + `keys` |
 | `drums.py` | the Xbox pad, as a drum kit | `pygame` | `vel` `pedal` + `keys`, with `"kit":"gm"` |
 | `brains.py` | a brains board on USB serial (`brains/flight` playground) | `pyserial` | `icm_*` accel/gyro/temp, `adxl_*`, `mag_*`, parsed from its UART text |
+| `ir.py` | a TSOP38238 IR receiver on an ESP32 (`firmware/ir`), any TV remote | `pyserial` | `addr` `cmd` `btn` `count` + bits `held` `repeat` |
 
 ```sh
 python -m nerve_nodes.demo                  # no hardware, proves the path
@@ -150,6 +151,7 @@ python -m nerve_nodes.midi --port v49       # it enumerates as "V49 Out"
 python -m nerve_nodes.keys                  # ` arms and disarms it
 python -m nerve_nodes.drums                 # the pad's kit, for Monitor
 python -m nerve_nodes.brains --echo         # a brains board on USB serial
+python -m nerve_nodes.ir --no-send          # an IR receiver board; prints presses, sends nothing
 ```
 
 They show up at **cesiumlab.net/nerves/devices/**, one tile each, built from the
@@ -166,6 +168,86 @@ because a signal correlates nearly as well at twice its period, which otherwise
 reports the note an octave down about half the time. Accurate to about 2 cents
 across 82–880 Hz on synthetic tones; reports 0 for silence, DC and noise rather
 than guessing.
+
+### `ir.py`: a TV remote through a TSOP38238
+
+`ir.py` reads a TSOP38238 (a 38 kHz IR receiver) through an ESP32 running
+`firmware/ir`, which decodes each code with IRremote and prints `IR Sony 0x0001 0x15 0`
+(protocol, address, command, repeat) over USB serial. Like `brains.py`, the board has no
+Wi-Fi code; the box it is plugged into publishes.
+
+**Pinout.** Hold the TSOP38238 with the dome facing you and the legs down:
+
+| Pin | Name | Goes to |
+| ---: | --- | --- |
+| 1 (left) | OUT | ESP32 GPIO15, and 1 kΩ to 3.3V |
+| 2 (middle) | GND | ESP32 GND |
+| 3 (right) | VS | ESP32 3.3V |
+
+```
+            TSOP38238 (dome toward you)
+              ___
+             /   \
+            |  O  |
+            |_____|
+             | | |
+           OUT GND VS
+             |  |   |
+   GPIO15 ---+  |   +------- 3.3V
+             |  |            |
+             +--[ 1 kΩ ]-----+
+                |
+   GND ---------+
+```
+
+- **3.3V, not 5V.** OUT idles at whatever it is pulled up to, and the ESP32's pins
+  aren't 5V tolerant.
+- **The 1 kΩ pull-up** is stronger than it needs to be (the part has its own ~33 kΩ pull-up
+  inside, and 10 kΩ is the usual external value), but it's within spec: when OUT pulls low
+  it sinks 3.3 mA, under the part's 5 mA limit. It just makes edges sharper.
+- **No capacitor.** Vishay's datasheet suggests 100 Ω in series with VS and 4.7 µF from
+  VS to GND to filter supply noise. It works without them off a dev board's 3.3V. Add them
+  if you see codes from nowhere or misreads while the Wi-Fi radio is busy.
+- OUT is **active low**: high at idle, pulsing low during a burst.
+- `-D IR_PIN=` in `firmware/ir/platformio.ini` moves the data pin.
+
+**Run it.**
+
+```sh
+cd nodes/firmware/ir && pio run -t upload      # flash the board once
+python -m nerve_nodes.ir --no-send             # print presses in the terminal, nothing on the bus
+python -m nerve_nodes.ir                       # publish to the bus
+```
+
+A press is an event and the bus carries levels, so `held` stays on until 200 ms after the
+last code. NEC repeats every ~110 ms while a button is down; Sony resends the whole code
+every 45 ms. `count` goes up once per new press. Watch `count`, not `held`, to catch presses.
+
+**Button names.** `remotes/rm-y138.json` is the keymap for the Sony RM-Y138 (TV/VCR):
+its 46 buttons in layout order, top left to bottom right, and the code each one sends. Fill
+it in by pressing buttons when asked:
+
+```sh
+python -m nerve_nodes.ir --learn               # every unmapped button, in order
+python -m nerve_nodes.ir --learn play rew      # redo just these
+```
+
+Enter skips a button, and `q` then Enter stops. It saves after every button, so the next
+`--learn` picks up where you left off. Names don't go on the bus (it carries numbers), so
+`btn` is the button's position in the list, counting from 1, and 0 means an unknown code.
+For another remote, copy the file with its own `buttons` and pass `--remote <name>`.
+
+REC is a record interlock: press the two buttons on either side of the ●REC label **together**.
+Either one alone sends nothing, so a stray tap can't record over a tape. In the keymap they
+are one button, `rec`.
+
+`remotes/led.json` is the LED light's remote (on, off, normal, auto1, auto2, brightness
+up/down, 10/60/100%, and the timers). Name it with `--remote led`:
+
+```sh
+python -m nerve_nodes.ir --remote led --learn
+python -m nerve_nodes.ir --remote led --no-send
+```
 
 `midi.py` sends **on change** rather than on a clock, capped at 120 Hz
 with a 5 Hz keepalive underneath: notes are short and a 30 Hz snapshot would miss

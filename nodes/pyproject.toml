@@ -15,8 +15,12 @@ midi = ["python-rtmidi"]
 keys = ["pynput"]
 xbox = ["pygame"]
 brains = ["pyserial"]
-all = ["nerve_nodes[audio,midi,keys,xbox,brains]"]
+ir = ["pyserial"]
+all = ["nerve_nodes[audio,midi,keys,xbox,brains,ir]"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 packages = ["nerve_nodes"]
+
+[tool.setuptools.package-data]
+nerve_nodes = ["remotes/*.json"]  # ir.py's keymaps
