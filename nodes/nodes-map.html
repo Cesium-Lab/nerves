@@ -45,6 +45,8 @@
   .w-app { stroke: var(--app); stroke-width: 1.6; fill: none; }
   .bus { stroke: var(--net); stroke-width: 7; stroke-linecap: round; }
   .remote { fill: var(--panel); stroke: var(--hw); stroke-width: 1.6; }
+  .hit { fill: transparent; cursor: pointer; }
+  .hit:hover, a:focus-visible .hit { fill: var(--machine); fill-opacity: .1; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--muted); }
   .legend span { display: inline-flex; align-items: center; gap: 8px; }
   .legend i { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
@@ -57,7 +59,7 @@
 <main>
   <header style="display:grid;gap:6px">
     <h1>Nerves nodes map</h1>
-    <p>Every node in <code>nodes/src/nerve_nodes</code>, the hardware it reads, and how it reaches the bus on UDP 42810. What happens after the bus, on mr-ray, is in heart's <a href="../../heart/architecture/bus-map.html">bus map</a> and <a href="../../heart/architecture/services-map.html">services map</a>.</p>
+    <p>Every node in <code>nodes/src/nerve_nodes</code>, the hardware it reads, and how it reaches the bus on UDP 42810. Click a node to see what happens inside it, on the <a href="flows.html">node flows</a> page. What happens after the bus, on mr-ray, is in heart's <a href="../../heart/architecture/bus-map.html">bus map</a> and <a href="../../heart/architecture/services-map.html">services map</a>.</p>
   </header>
 
   <div class="legend" aria-label="Legend">
@@ -177,7 +179,7 @@
       <g>
         <rect class="box" x="40" y="478" width="140" height="82" rx="6"/>
         <text class="n" x="52" y="498">audio.py</text>
-        <text class="b" x="52" y="516">• peak, RMS, pitch</text><text class="b" x="52" y="531">• 30 Hz</text><text class="b" x="52" y="546">• never carries audio</text>
+        <text class="b" x="52" y="516">• peak, RMS, pitch</text><text class="b" x="52" y="531">• 30 Hz</text><text class="b" x="52" y="546">• DOESN'T carry audio</text>
 
         <rect class="box" x="192" y="478" width="140" height="82" rx="6"/>
         <text class="n" x="204" y="498">brains.py</text>
@@ -215,6 +217,19 @@
         <text class="n" x="1452" y="498">relay.py</text>
         <text class="b" x="1452" y="516">• forwards unchanged</text><text class="b" x="1452" y="531">• via Tailscale</text>
       </g>
+
+      <!-- click targets: each node opens its section on flows.html -->
+      <a href="flows.html#audio" aria-label="audio.py flow"><rect class="hit" x="40" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#brains" aria-label="brains.py flow"><rect class="hit" x="192" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#demo" aria-label="demo.py flow"><rect class="hit" x="344" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#drums" aria-label="drums.py flow"><rect class="hit" x="496" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#ir" aria-label="ir.py flow"><rect class="hit" x="648" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#keys" aria-label="keys.py flow"><rect class="hit" x="800" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#midi" aria-label="midi.py flow"><rect class="hit" x="952" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#to_midi" aria-label="to_midi.py flow"><rect class="hit" x="1104" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#xbox" aria-label="xbox.py flow"><rect class="hit" x="1256" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#relay" aria-label="relay.py flow"><rect class="hit" x="1440" y="478" width="140" height="82" rx="6"/></a>
+      <a href="flows.html#drums" aria-label="kit.py flow"><rect class="hit" x="344" y="395" width="140" height="40" rx="6"/></a>
 
       <!-- xbox.py → to_midi.py, locally -->
       <path class="w-code" d="M1290 560 V615 H1174 V562" marker-end="url(#aC)"/>
@@ -265,6 +280,10 @@
       <rect class="box hw" x="1008" y="754" width="160" height="66" rx="6"/>
       <text class="t c-hw" x="1088" y="782" text-anchor="middle">LED board</text>
       <text class="b" x="1088" y="799" text-anchor="middle">ATmega328P · 8×8</text>
+      <!-- click targets for the libraries and matrix.py: after their boxes, so they sit on top -->
+      <a href="flows.html#node" aria-label="node.py flow"><rect class="hit" x="40" y="754" width="260" height="66" rx="6"/></a>
+      <a href="flows.html#node" aria-label="bus.py flow"><rect class="hit" x="340" y="754" width="260" height="66" rx="6"/></a>
+      <a href="flows.html#matrix" aria-label="matrix.py flow"><rect class="hit" x="720" y="754" width="200" height="66" rx="6"/></a>
     </svg>
     </div>
     <figcaption>Every node except to_midi.py publishes down onto the bus. ESP32 boards can skip the local computer: esp32-ir_lan and esp32-test_lan send straight over home Wi-Fi, and esp32-test reaches the bus through the giraffe hotspot and relay.py.</figcaption>

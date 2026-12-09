@@ -1,0 +1,440 @@
+<title>Nerves Node Flows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+  /* Layout: one section per program, each a left-to-right pipeline diagram drawn from the FLOWS data below, then what the program sends. */
+  :root {
+    --bg: #f4f6f8; --panel: #ffffff; --fg: #1c2329; --muted: #5b6874; --line: #c3ccd4; --ground: #e8edf1;
+    --net: #2b8a45; --hw: #c0392b; --machine: #1f6bb0; --app: #c2680f;
+    --sans: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #12171c; --panel: #1a2128; --fg: #e2e7eb; --muted: #94a1ac; --line: #36424d; --ground: #161d23;
+    --net: #5cc477; --hw: #ef6b5e; --machine: #6caef0; --app: #f0a050; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #12171c; --panel: #1a2128; --fg: #e2e7eb; --muted: #94a1ac; --line: #36424d; --ground: #161d23;
+    --net: #5cc477; --hw: #ef6b5e; --machine: #6caef0; --app: #f0a050; color-scheme: dark }
+  body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+  main { max-width: 1400px; margin: 0 auto; display: grid; gap: 28px; }
+  h1 { font-size: 26px; margin: 0; text-wrap: balance; }
+  h2 { font-size: 20px; margin: 0; font-family: var(--mono); }
+  p { margin: 0; max-width: 76ch; color: var(--muted); }
+  a { color: var(--machine); }
+  code { font-family: var(--mono); font-size: .9em; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; }
+  nav a { font: 600 13px var(--mono); color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 999px; padding: 5px 12px; text-decoration: none; }
+  nav a:hover, nav a:focus-visible { border-color: var(--fg); outline: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { width: 14px; height: 14px; border-radius: 3px; border: 2px solid; display: inline-block; }
+  section { display: grid; gap: 12px; scroll-margin-top: 16px; padding-top: 22px; border-top: 1px solid var(--line); }
+  section:target h2 { color: var(--machine); }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+  .head .top { font-size: 12px; color: var(--muted); text-decoration: none; margin-left: auto; }
+  .head .map { font-size: 12px; color: var(--muted); }
+  .scroll { overflow-x: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  svg { display: block; height: auto; color: var(--fg); font-family: var(--sans); }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 14px; }
+  dt { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+  dd { margin: 0; min-width: 0; }
+  /* SVG */
+  .bx { fill: var(--panel); stroke-width: 1.4; }
+  .k-code { stroke: currentColor; } .k-hw { stroke: var(--hw); } .k-net { stroke: var(--net); stroke-width: 2.2; }
+  .k-app { stroke: var(--app); } .k-lib { stroke: currentColor; stroke-dasharray: 4 3; }
+  .tt { font-size: 13px; font-weight: 600; } .tt.mono { font-family: var(--mono); }
+  .tc-code, .tc-lib { fill: currentColor; } .tc-hw { fill: var(--hw); } .tc-net { fill: var(--net); } .tc-app { fill: var(--app); }
+  .ss { font-size: 11px; fill: var(--muted); }
+  .lnk { cursor: pointer; } .lnk:hover .bx, .lnk:focus-visible .bx { stroke-width: 2.6; }
+  .lnk .tt { text-decoration: underline; text-decoration-thickness: 1px; }
+  .ed { fill: none; stroke-width: 1.5; }
+  .e-code { stroke: currentColor; } .e-hw { stroke: var(--hw); } .e-net { stroke: var(--net); } .e-app { stroke: var(--app); }
+  .el { font-size: 11px; }
+  .el.e-code { fill: currentColor; stroke: none; } .el.e-hw { fill: var(--hw); stroke: none; }
+  .el.e-net { fill: var(--net); stroke: none; } .el.e-app { fill: var(--app); stroke: none; }
+</style>
+
+<main>
+  <header style="display:grid;gap:8px">
+    <h1>Nerves node flows</h1>
+    <p>What happens inside each program in <code>nodes/src/nerve_nodes</code>, from the hardware it reads to the datagram it sends. Read <a href="#node">node.py + bus.py</a> first: every v3 node ends in that same pipeline. The overview of all the nodes together is the <a href="nodes-map.html">nodes map</a>. What happens after the bus, on mr-ray, is in heart's <a href="../../heart/architecture/bus-map.html">bus map</a> and <a href="../../heart/architecture/services-map.html">services map</a>.</p>
+  </header>
+
+  <nav aria-label="Programs">
+    <a href="#node">node + bus</a><a href="#audio">audio</a><a href="#brains">brains</a><a href="#demo">demo</a>
+    <a href="#drums">drums + kit</a><a href="#ir">ir</a><a href="#keys">keys</a><a href="#midi">midi</a>
+    <a href="#to_midi">to_midi</a><a href="#xbox">xbox</a><a href="#relay">relay</a><a href="#matrix">matrix</a>
+  </nav>
+
+  <div class="legend" aria-label="Legend">
+    <span><i style="border-color:var(--hw)"></i>hardware and its link</span>
+    <span><i style="border-color:var(--fg)"></i>code (dashed: shared library)</span>
+    <span><i style="border-color:var(--net)"></i>network</span>
+    <span><i style="border-color:var(--app)"></i>app</span>
+  </div>
+
+  <section id="node">
+    <div class="head"><h2>node.py + bus.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>The shared tail of every v3 node. A node declares its channels once, then calls <code>send()</code> in a loop. A descriptor goes out every 2 s so a page opened late can draw the node.</p>
+    <div class="scroll"><svg data-flow="node"></svg></div>
+    <dl>
+      <dt>Data frame</dt><dd><code>{"v":3,"node","dev","seq","t","ch":{…},"bits"[,"keys"]}</code></dd>
+      <dt>Descriptor</dt><dd><code>{"v":3,…,"desc":{"ch":{name:{unit,lo,hi}},"bits":[…][,"kit"][,"btns"]}}</code></dd>
+      <dt>Limits</dt><dd>16 channels, 16 bits, 16 keys, names 1–12 ASCII characters. NaN and inf become 0.</dd>
+      <dt>Next</dt><dd>On mr-ray, the nerves service receives the datagram and streams it to the pages: heart's <a href="../../heart/architecture/bus-map.html">bus map</a>.</dd>
+    </dl>
+  </section>
+
+  <section id="audio">
+    <div class="head"><h2>audio.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>Measures an audio input and publishes the numbers.</p>
+    <div class="scroll"><svg data-flow="audio"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.audio --device scarlett</code></dd>
+      <dt>Sends</dt><dd>On a clock, 30 times a second (<code>--rate</code>).</dd>
+      <dt>Frame</dt><dd>dev <code>audio</code> · ch peak, rms (dBFS), pitch (Hz), midi, cents · bits signal, clip</dd>
+    </dl>
+  </section>
+
+  <section id="brains">
+    <div class="head"><h2>brains.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>Reads the brains board's human-readable sensor printout over USB serial, so the firmware needs no change.</p>
+    <div class="scroll"><svg data-flow="brains"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.brains</code> (<code>--list</code> shows serial ports)</dd>
+      <dt>Sends</dt><dd>Once per board loop, about once a second.</dd>
+      <dt>Frame</dt><dd>dev <code>brains</code> · ch icm_ax/ay/az, adxl_x/y/z (m/s²), icm_gx/gy/gz (dps), icm_t (°C), mag_x/y/z (µT)</dd>
+    </dl>
+  </section>
+
+  <section id="demo">
+    <div class="head"><h2>demo.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>Fake data shaped like the real nodes, to test the bus and the pages with nothing plugged in. Standard library only.</p>
+    <div class="scroll"><svg data-flow="demo"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.demo</code> (<code>--only audio</code> or <code>midi</code>)</dd>
+      <dt>Sends</dt><dd>On a clock, 30 times a second.</dd>
+      <dt>Frames</dt><dd>dev <code>demo-audio</code> (same channels as audio.py) and <code>demo-midi</code> (same as midi.py, plus a triad in keys)</dd>
+    </dl>
+  </section>
+
+  <section id="drums">
+    <div class="head"><h2>drums.py + kit.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>The Xbox pad as a drum kit on the bus, for Monitor on /nerves/devices/. kit.py decides which control strikes which drum and is shared with to_midi.py.</p>
+    <div class="scroll"><svg data-flow="drums"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.drums</code></dd>
+      <dt>Sends</dt><dd>On every strike or change in held notes, polled at 250 Hz, with a 30 Hz keepalive.</dd>
+      <dt>Frame</dt><dd>dev <code>drums</code> · ch vel, pedal · keys = GM notes sounding · descriptor says <code>kit: gm</code></dd>
+      <dt>Kit</dt><dd>A and d-pad down kick, X and d-pad left snare, B floor tom, Y ride, d-pad up high tom, d-pad right side stick, LB/RB hi-hat (closed while LT is down), LT pedal hat, RT crash.</dd>
+    </dl>
+  </section>
+
+  <section id="ir">
+    <div class="head"><h2>ir.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>Turns IR remote presses, which are events, into state the bus can carry: <code>held</code> while codes keep arriving, and <code>count</code> going up once per press.</p>
+    <div class="scroll"><svg data-flow="ir"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.ir --remote led</code> · <code>--learn</code> to map buttons · <code>--no-send</code> to only print</dd>
+      <dt>Sends</dt><dd>On change, at most 60 Hz, with a 5 Hz keepalive.</dd>
+      <dt>Frame</dt><dd>dev <code>ir</code> · ch addr, cmd, btn, count · bits held, repeat · descriptor carries <code>btns</code>, the button names</dd>
+    </dl>
+  </section>
+
+  <section id="keys">
+    <div class="head"><h2>keys.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>The computer keyboard as a piano, sending the same frame as midi.py so anything that plays the V49 plays this too.</p>
+    <div class="scroll"><svg data-flow="keys"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.keys</code> (macOS needs Accessibility permission)</dd>
+      <dt>Sends</dt><dd>On change, at most 120 Hz, with a 5 Hz keepalive.</dd>
+      <dt>Frame</dt><dd>dev <code>keys</code> · ch vel (fixed, <code>--vel</code>), held, octave · bits sustain, keys, armed · keys</dd>
+    </dl>
+  </section>
+
+  <section id="midi">
+    <div class="head"><h2>midi.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>A real MIDI controller onto the bus. It sends the keyboard's state, so a note pressed and released between two frames never shows up.</p>
+    <div class="scroll"><svg data-flow="midi"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.midi --port v49</code></dd>
+      <dt>Sends</dt><dd>On change, at most 120 Hz, with a 5 Hz keepalive. A chord goes out as one frame.</dd>
+      <dt>Frame</dt><dd>dev <code>midi</code> · ch vel, mod, bend, held · bits sustain, keys · keys</dd>
+    </dl>
+  </section>
+
+  <section id="to_midi">
+    <div class="head"><h2>to_midi.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>The other direction: v1 pad frames in, MIDI out to Logic. It runs on the same computer as xbox.py, so the path has no network hop.</p>
+    <div class="scroll"><svg data-flow="to_midi"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.to_midi</code>, then <code>python -m nerve_nodes.xbox --to 127.0.0.1</code></dd>
+      <dt>Sends</dt><dd>MIDI on channel 1, only when a value changes.</dd>
+      <dt>Mapping</dt><dd>LX pan (CC 10), LY cutoff (CC 74), RY resonance (CC 71), RX pitch bend, buttons and triggers to drums through kit.py.</dd>
+    </dl>
+  </section>
+
+  <section id="xbox">
+    <div class="head"><h2>xbox.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>The oldest node. It sends v1 frames through bus.py directly, with no node.py and no descriptor.</p>
+    <div class="scroll"><svg data-flow="xbox"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.xbox</code></dd>
+      <dt>Sends</dt><dd>On a clock, 60 times a second (<code>--rate</code>).</dd>
+      <dt>Frame</dt><dd>v1 · axes LX, LY, RX, RY (−1..1), LT, RT (0..1) · buttons as a bitfield</dd>
+    </dl>
+  </section>
+
+  <section id="relay">
+    <div class="head"><h2>relay.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>Forwards datagrams from an ESP32 on the phone hotspot to the bus, without reading them.</p>
+    <div class="scroll"><svg data-flow="relay"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.relay</code> on a laptop that is on the hotspot and on Tailscale</dd>
+      <dt>Sends</dt><dd>Each datagram as it arrives.</dd>
+    </dl>
+  </section>
+
+  <section id="matrix">
+    <div class="head"><h2>matrix.py</h2><a class="map" href="nodes-map.html">nodes map</a><a class="top" href="#">top ↑</a></div>
+    <p>Draws on the 8×8 LED board by hand. Not on the bus. On mr-ray, heart's matrix service owns the board instead.</p>
+    <div class="scroll"><svg data-flow="matrix"></svg></div>
+    <dl>
+      <dt>Run</dt><dd><code>python -m nerve_nodes.matrix --rows ff 81 81 81 81 81 81 ff --bright 64</code></dd>
+      <dt>Frame</dt><dd>12 bytes: <code>A5 5A</code>, 8 row bytes, brightness, XOR of those 9</dd>
+      <dt>On mr-ray</dt><dd>heart's matrix service sends the same frame from the web page and IR remotes: the "Drawing → LEDs" and "IR press → LEDs" paths on the <a href="../../heart/architecture/bus-map.html">bus map</a>.</dd>
+    </dl>
+  </section>
+</main>
+
+<script>
+  // Each flow: boxes on a grid (c = column, r = row) and labelled edges [from, to, label, kind].
+  // kind: hw, code, net, app, lib (box only). Keep box lines under ~24 characters.
+  const BUS = (c, r = 0) => ({ id: "bus", c, r, k: "net", t: "UDP 42810", s: ["the bus → mr-ray", "open the bus map ↗"],
+                               href: "../../heart/architecture/bus-map.html" });
+  const FLOWS = {
+    node: {
+      label: "A node's loop calls Node.send, which adds the header and hands JSON to Publisher.send_raw, which sends to the first working target on UDP 42810. Every 2 seconds send also emits a descriptor.",
+      boxes: [
+        { id: "loop", c: 0, r: 0, k: "code", t: "your node's loop", s: ["reads its device", "calls n.send(values,", "  bits, keys)"] },
+        { id: "send", c: 1, r: 0, k: "lib", t: "Node.send()", m: 1, s: ["drops undeclared ch", "NaN/inf → 0", "keys sorted, ≤ 16"] },
+        { id: "emit", c: 2, r: 0, k: "lib", t: "Node._emit()", m: 1, s: ["adds v:3, node, dev,", "seq (+1 per datagram)", "and t (unix time)"] },
+        { id: "raw", c: 3, r: 0, k: "lib", t: "send_raw()", m: 1, s: ["bus.py Publisher", "one JSON line,", "newline-terminated"] },
+        { id: "sendto", c: 4, r: 0, k: "lib", t: "sendto(dests[0])", m: 1, s: ["OSError → rotate,", "try the next target"] },
+        BUS(5),
+        { id: "desc", c: 1, r: 1, k: "lib", t: "describe()", m: 1, s: ["ch ranges, bit names,", "kit, btns"] },
+        { id: "dests", c: 4, r: 1, k: "lib", t: "auto_dests()", m: 1, s: ["on mr-ray: 127.0.0.1", "else mr-ray, LAN IP,", "Tailscale IP"] },
+      ],
+      edges: [["loop", "send", "values"], ["send", "emit", "data"], ["emit", "raw", "bytes"], ["raw", "sendto", ""],
+              ["sendto", "bus", "UDP", "net"], ["send", "desc", "every 2 s"], ["desc", "emit", "desc"], ["dests", "sendto", "targets"]],
+    },
+    audio: {
+      label: "Audio from the interface is queued by a callback, kept in a 4096-sample ring, measured for peak and RMS, pitch-detected when loud enough, and sent 30 times a second.",
+      boxes: [
+        { id: "mic", c: 0, r: 0, k: "hw", t: "mic / Scarlett", s: ["one input channel", "device's own rate"] },
+        { id: "cb", c: 1, r: 0, k: "code", t: "on_audio()", m: 1, s: ["sounddevice thread", "copies each block to", "a queue (max 8)"] },
+        { id: "ring", c: 2, r: 0, k: "code", t: "ring buffer", s: ["last 4096 samples", "≈ 85 ms at 48 kHz"] },
+        { id: "lvl", c: 3, r: 0, k: "code", t: "db()", m: 1, s: ["peak and RMS in dBFS", "floored at −60"] },
+        { id: "pitch", c: 3, r: 1, k: "code", t: "pitch_hz()", m: 1, s: ["autocorrelation", "70–1200 Hz, else 0", "→ midi note, cents"] },
+        { id: "send", c: 4, r: 0, k: "lib", t: "n.send()", m: 1, s: ["bits: signal > −50,", "clip ≥ −0.1 dBFS"] },
+        BUS(5),
+      ],
+      edges: [["mic", "cb", "InputStream", "hw"], ["cb", "ring", "blocks"], ["ring", "lvl", ""], ["lvl", "pitch", "if RMS > −50"],
+              ["lvl", "send", "every 1/30 s"], ["pitch", "send", "hz"], ["send", "bus", "", "net"]],
+    },
+    brains: {
+      label: "The board prints sensor text over UART. Parser.feed tracks the sensor header, matches each line in LINES, and flushes a loop's readings to Node.send when all five lines arrive or the next loop starts.",
+      boxes: [
+        { id: "mcu", c: 0, r: 0, k: "hw", t: "brains board", s: ["ESP32, brains/flight", "prints sensors as text", "once per loop"] },
+        { id: "ser", c: 1, r: 0, k: "code", t: "serial.Serial", m: 1, s: ["115200 baud", "unplugged → retry 2 s"] },
+        { id: "feed", c: 2, r: 0, k: "code", t: "Parser.feed()", m: 1, s: ["\"ICM20948:\" sets the", "current sensor"] },
+        { id: "skip", c: 2, r: 1, k: "code", t: "ignored", s: ["boot log, IDs", "printed with --echo"] },
+        { id: "lines", c: 3, r: 0, k: "code", t: "LINES lookup", s: ["(sensor, label) →", "channel names; the", "number count must match"] },
+        { id: "flush", c: 3, r: 1, k: "code", t: "_flush()", m: 1, s: ["all 5 lines seen, or", "\"----- LOOP -----\""] },
+        { id: "send", c: 4, r: 1, k: "lib", t: "n.send(values)", m: 1, s: ["13 channels with", "units and ranges"] },
+        BUS(5, 1),
+      ],
+      edges: [["mcu", "ser", "UART", "hw"], ["ser", "feed", "lines"], ["feed", "skip", "not ours"], ["feed", "lines", "label: nums"],
+              ["lines", "flush", "values"], ["flush", "send", "one loop"], ["send", "bus", "", "net"]],
+    },
+    demo: {
+      label: "A clock drives two fake devices, an audio meter and a MIDI keyboard, each sent through its own Node 30 times a second.",
+      boxes: [
+        { id: "clk", c: 0, r: 0, k: "code", t: "clock", s: ["seconds since start", "every 1/30 s"] },
+        { id: "fa", c: 1, r: 0, k: "code", t: "fake audio", s: ["sine envelope", "A-major scale pitch", "wobbling cents"] },
+        { id: "fm", c: 1, r: 1, k: "code", t: "fake midi", s: ["a triad every 2 s", "swaying vel, mod, bend"] },
+        { id: "na", c: 2, r: 0, k: "lib", t: "Node(demo-audio)", m: 1, s: ["same channels as", "audio.py"] },
+        { id: "nm", c: 2, r: 1, k: "lib", t: "Node(demo-midi)", m: 1, s: ["same channels as", "midi.py, plus keys"] },
+        BUS(3),
+      ],
+      edges: [["clk", "fa", "t"], ["clk", "fm", "t"], ["fa", "na", ""], ["fm", "nm", ""], ["na", "bus", "", "net"], ["nm", "bus", "", "net"]],
+    },
+    drums: {
+      label: "The pad is polled at 250 Hz, kit.py turns buttons and triggers into GM drum notes, a re-strike of a sounding note sends an extra frame without it first, and the sounding notes go out as keys.",
+      boxes: [
+        { id: "pad", c: 0, r: 0, k: "hw", t: "Xbox controller", s: ["pygame joystick 0"] },
+        { id: "poll", c: 1, r: 0, k: "code", t: "poll loop", s: ["250 Hz", "triggers scaled 0..1", "from their rest value"] },
+        { id: "kit", c: 2, r: 0, k: "lib", t: "Kit.update()", m: 1, href: "#drums", s: ["kit.py: control → note", "hat closed while LT", "→ (note, vel) events"] },
+        { id: "again", c: 3, r: 0, k: "code", t: "struck notes", s: ["vel = loudest / 127", "already published?"] },
+        { id: "extra", c: 3, r: 1, k: "code", t: "extra frame", s: ["keys without the", "re-struck note, so the", "page hears it again"] },
+        { id: "send", c: 4, r: 0, k: "lib", t: "n.send()", m: 1, s: ["keys = notes sounding", "ch vel, pedal", "kit: gm"] },
+        BUS(5),
+      ],
+      edges: [["pad", "poll", "BT/USB", "hw"], ["poll", "kit", "axes, buttons"], ["kit", "again", "events"], ["again", "extra", "re-strike"],
+              ["again", "send", "change or 30 Hz"], ["extra", "send", "then"], ["send", "bus", "", "net"]],
+    },
+    ir: {
+      label: "The board prints one line per IR code. lines() reads them and also ticks with no code so held can expire. parse makes a Code, Remote.feed counts presses and holds for 0.2 s, and the state is sent with the keymap's button index. --learn writes the keymap instead.",
+      boxes: [
+        { id: "mcu", c: 0, r: 0, k: "hw", t: "MCU with IR", s: ["esp32-ir firmware", "IR NEC 0x0004 0x08 0"] },
+        { id: "lines", c: 1, r: 0, k: "code", t: "lines()", m: 1, s: ["readline over serial", "yields ≥ 60 ticks/s,", "code or None"] },
+        { id: "parse", c: 2, r: 0, k: "code", t: "parse()", m: 1, s: ["→ Code(proto, addr,", "cmd, repeat)", "else None"] },
+        { id: "learn", c: 2, r: 1, k: "code", t: "learn()", m: 1, s: ["--learn: asks for each", "button, saves its code"] },
+        { id: "feed", c: 3, r: 0, k: "code", t: "Remote.feed()", m: 1, s: ["not a repeat → count+1", "held until 0.2 s after", "the last code"] },
+        { id: "map", c: 3, r: 1, k: "code", t: "Keymap", s: ["remotes/<name>.json", "code → button name"] },
+        { id: "send", c: 4, r: 0, k: "lib", t: "n.send(frame)", m: 1, s: ["addr, cmd, btn, count", "bits held, repeat", "change ≤ 60 Hz or 5 Hz"] },
+        BUS(5),
+      ],
+      edges: [["mcu", "lines", "UART", "hw"], ["lines", "parse", "line"], ["lines", "learn", "--learn"], ["parse", "feed", "Code"],
+              ["learn", "map", "writes"], ["feed", "send", "state"], ["map", "send", "btn index"], ["send", "bus", "", "net"]],
+    },
+    keys: {
+      label: "pynput hears every key on the computer and queues press and release events. Mapped keys become notes, octave, sustain or arm, the queue is drained so a chord is one frame, and the state is sent.",
+      boxes: [
+        { id: "kb", c: 0, r: 0, k: "hw", t: "computer keyboard", s: ["any app, any window"] },
+        { id: "lis", c: 1, r: 0, k: "code", t: "pynput Listener", s: ["press and release", "macOS: Accessibility"] },
+        { id: "q", c: 2, r: 0, k: "code", t: "events queue", s: ["(down, key name)", "lowercased"] },
+        { id: "map", c: 3, r: 0, k: "code", t: "key → note", s: ["A W S E D … from C4", "Z/X octave, Space sustain", "` arms / disarms"] },
+        { id: "send", c: 4, r: 0, k: "lib", t: "n.send()", m: 1, s: ["queue drained first", "change ≤ 120 Hz", "or 5 Hz keepalive"] },
+        BUS(5),
+      ],
+      edges: [["kb", "lis", "OS events", "hw"], ["lis", "q", ""], ["q", "map", ""], ["map", "send", "held notes"], ["send", "bus", "", "net"]],
+    },
+    midi: {
+      label: "rtmidi is polled every millisecond. Note, CC and bend messages update the held notes and controls, the queue is drained so a chord goes out as one frame, and the state is sent.",
+      boxes: [
+        { id: "kb", c: 0, r: 0, k: "hw", t: "Alesis V49", s: ["MIDI controller", "\"V49 Out\""] },
+        { id: "in", c: 1, r: 0, k: "code", t: "rtmidi MidiIn", s: ["get_message()", "polled every 1 ms"] },
+        { id: "dec", c: 2, r: 0, k: "code", t: "decode", s: ["note on/off → held set", "CC1 mod, CC64 sustain", "pitch bend → −1..1"] },
+        { id: "send", c: 3, r: 0, k: "lib", t: "n.send()", m: 1, s: ["queue drained first", "change ≤ 120 Hz", "or 5 Hz keepalive"] },
+        BUS(4),
+      ],
+      edges: [["kb", "in", "USB", "hw"], ["in", "dec", "messages"], ["dec", "send", "state"], ["send", "bus", "", "net"]],
+    },
+    to_midi: {
+      label: "xbox.py sends v1 frames to 127.0.0.1. to_midi's Subscriber receives them; Mapper sends changed sticks as CC and pitch bend, and kit.py turns buttons into note on and off, out a virtual MIDI port to Logic. Half a second of silence releases every note.",
+      boxes: [
+        { id: "x", c: 0, r: 0, k: "code", t: "xbox.py", m: 1, href: "#xbox", s: ["--to 127.0.0.1", "v1 frames"] },
+        { id: "sub", c: 1, r: 0, k: "lib", t: "Subscriber", s: ["bus.py, binds :42810", "on this computer"] },
+        { id: "quiet", c: 1, r: 1, k: "code", t: "release()", m: 1, s: ["0.5 s of silence:", "all notes off"] },
+        { id: "map", c: 2, r: 0, k: "code", t: "Mapper.frame()", m: 1, s: ["seq went backwards?", "forget() and resend"] },
+        { id: "axes", c: 3, r: 0, k: "code", t: "sticks", s: ["LX pan, LY cutoff,", "RY resonance, RX bend", "sent only if changed"] },
+        { id: "kit", c: 3, r: 1, k: "lib", t: "Kit.update()", m: 1, href: "#drums", s: ["kit.py, as drums.py", "→ note on / off"] },
+        { id: "logic", c: 4, r: 0, k: "app", t: "Logic", s: ["virtual port", "\"Xbox Pad\", channel 1"] },
+      ],
+      edges: [["x", "sub", "UDP", "net"], ["sub", "quiet", "timeout"], ["sub", "map", "Frame"], ["map", "axes", "axes"],
+              ["map", "kit", "buttons"], ["axes", "logic", "CC, bend", "app"], ["kit", "logic", "notes", "app"]],
+    },
+    xbox: {
+      label: "The pad is polled 60 times a second with a deadzone on the sticks and the triggers scaled to 0..1, and each snapshot goes straight to bus.py's Publisher as a v1 frame, to the bus or to to_midi.py on this computer.",
+      boxes: [
+        { id: "pad", c: 0, r: 0, k: "hw", t: "Xbox controller", s: ["pygame joystick 0"] },
+        { id: "poll", c: 1, r: 0, k: "code", t: "poll loop", s: ["60 Hz", "sticks: deadzone 0.08", "triggers 0..1 from rest"] },
+        { id: "pub", c: 2, r: 0, k: "lib", t: "Publisher.send()", m: 1, s: ["bus.py Frame, v1", "axes[6], buttons"] },
+        BUS(3),
+        { id: "tm", c: 3, r: 1, k: "code", t: "to_midi.py", m: 1, href: "#to_midi", s: ["same computer", "→ Logic"] },
+      ],
+      edges: [["pad", "poll", "BT/USB", "hw"], ["poll", "pub", "snapshot"], ["pub", "bus", "default", "net"], ["pub", "tm", "--to 127.0.0.1", "net"]],
+    },
+    relay: {
+      label: "An ESP32 on the hotspot sends datagrams to the laptop's port 42810; relay.py receives each one and re-sends it unchanged through Publisher to mr-ray.",
+      boxes: [
+        { id: "esp", c: 0, r: 0, k: "hw", t: "ESP32 on hotspot", s: ["esp32-test build", "joins giraffe"] },
+        { id: "sock", c: 1, r: 0, k: "code", t: "socket.bind()", m: 1, s: [":42810 on the laptop", "recvfrom, 4 KB"] },
+        { id: "pub", c: 2, r: 0, k: "lib", t: "send_raw()", m: 1, s: ["Publisher(\"relay\")", "bytes unchanged"] },
+        BUS(3),
+      ],
+      edges: [["esp", "sock", "UDP via hotspot", "net"], ["sock", "pub", "datagram"], ["pub", "bus", "Tailscale", "net"]],
+    },
+    matrix: {
+      label: "The command line picks a picture, encode builds a 12-byte frame, and Board.show writes it over USB serial and waits for the board to answer ok.",
+      boxes: [
+        { id: "cli", c: 0, r: 0, k: "code", t: "argparse", m: 1, s: ["--fill, --clear, or", "--rows 8 hex bytes"] },
+        { id: "enc", c: 1, r: 0, k: "code", t: "encode()", m: 1, s: ["A5 5A + 8 rows +", "brightness + XOR"] },
+        { id: "show", c: 2, r: 0, k: "code", t: "Board.show()", m: 1, s: ["waits 0.6 s for boot", "write, read a line"] },
+        { id: "led", c: 3, r: 0, k: "hw", t: "LED board", href: "../../heart/architecture/bus-map.html", s: ["ATmega328P 8×8", "answers \"ok\""] },
+      ],
+      edges: [["cli", "enc", "rows"], ["enc", "show", "12 bytes"], ["show", "led", "UART", "hw"]],
+    },
+  };
+
+  const NS = "http://www.w3.org/2000/svg";
+  const BW = 168, BH = 74, GX = 92, GY = 30, PAD = 14, TOP = 18;
+  const el = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const marker = (svg, id, kind) => {
+    const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" });
+    const p = el("path", { d: "M0 0 L10 5 L0 10 z" });
+    p.style.fill = { code: "currentColor", hw: "var(--hw)", net: "var(--net)", app: "var(--app)" }[kind];
+    m.append(p);
+    return m;
+  };
+
+  document.querySelectorAll("svg[data-flow]").forEach((svg) => {
+    const name = svg.dataset.flow;
+    const f = FLOWS[name];
+    if (!f) return;
+    const cols = Math.max(...f.boxes.map((b) => b.c)) + 1;
+    const rows = Math.max(...f.boxes.map((b) => b.r)) + 1;
+    const W = PAD * 2 + cols * BW + (cols - 1) * GX;
+    const H = TOP + PAD + rows * BH + (rows - 1) * GY + PAD;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("width", W);
+    svg.style.maxWidth = "100%";
+    svg.style.minWidth = Math.min(W, 1040) + "px";
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", f.label);
+    const defs = el("defs", {});
+    for (const k of ["code", "hw", "net", "app"]) defs.append(marker(svg, `${name}-${k}`, k));
+    svg.append(defs);
+    const pos = {};
+    for (const b of f.boxes) pos[b.id] = { x: PAD + b.c * (BW + GX), y: TOP + PAD + b.r * (BH + GY), ...b };
+
+    for (const [from, to, label, kind = "code"] of f.edges) {
+      const a = pos[from], b = pos[to];
+      let d, lx, ly, anchor = "middle";
+      if (a.r === b.r) {
+        const y = a.y + BH / 2;
+        d = `M${a.x + BW} ${y} H${b.x - 2}`;
+        lx = (a.x + BW + b.x) / 2; ly = y - 7;
+      } else if (a.c === b.c) {
+        const x = a.x + BW / 2;
+        const down = b.r > a.r;
+        d = down ? `M${x} ${a.y + BH} V${b.y - 2}` : `M${x} ${a.y} V${b.y + BH + 2}`;
+        lx = x + 7; ly = (down ? a.y + BH + b.y : b.y + BH + a.y) / 2 + 4; anchor = "start";
+      } else {
+        const y1 = a.y + BH / 2, y2 = b.y + BH / 2, mx = a.x + BW + GX / 2;
+        d = `M${a.x + BW} ${y1} H${mx} V${y2} H${b.x - 2}`;
+        lx = mx + 6; ly = (y1 + y2) / 2 + 4; anchor = "start";
+      }
+      svg.append(el("path", { d, class: `ed e-${kind}`, "marker-end": `url(#${name}-${kind})` }));
+      if (label) svg.append(el("text", { x: lx, y: ly, "text-anchor": anchor, class: `el e-${kind}` }, label));
+    }
+
+    for (const b of Object.values(pos)) {
+      // Links: a box can set href; otherwise shared-library boxes open node + bus, and the bus box opens heart's bus map.
+      let href = b.href || (b.k === "lib" ? "#node" : null);
+      if (href === `#${name}`) href = null;
+      const g = el(href ? "a" : "g", href ? { href, class: "lnk" } : {});
+      g.append(el("rect", { x: b.x, y: b.y, width: BW, height: BH, rx: 6, class: `bx k-${b.k}` }));
+      g.append(el("text", { x: b.x + 10, y: b.y + 19, class: `tt tc-${b.k}${b.m ? " mono" : ""}` }, b.t));
+      (b.s || []).forEach((line, i) => g.append(el("text", { x: b.x + 10, y: b.y + 37 + i * 14, class: "ss" }, line)));
+      svg.append(g);
+    }
+  });
+</script>
